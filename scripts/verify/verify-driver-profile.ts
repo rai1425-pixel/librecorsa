@@ -12,7 +12,7 @@
  *
  *   NEXT_PUBLIC_HOSTED_CONTENT=1 npx tsx scripts/verify/verify-driver-profile.ts
  */
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import React from "react";
 import { renderToStaticMarkup as renderBare } from "react-dom/server";
@@ -24,6 +24,7 @@ import {
   boardPercentile,
   computeDriverRating,
   driverProfileQuery,
+  legacyDriverProfileQuery,
   RATING_PRIOR_CIRCUITS,
   RATING_PRIOR_MEAN,
   type DriverProfileAnswer,
@@ -47,19 +48,11 @@ const check = (name: string, ok: boolean, detail = "") => {
 };
 
 const migrations = join(__dirname, "..", "..", "cloudflare", "migrations");
+const migrationFiles = readdirSync(migrations).filter((f) => f.endsWith(".sql")).sort();
 const sql = (...files: string[]) => files.map((f) => readFileSync(join(migrations, f), "utf8")).join("\n");
-const PRE_0010 = sql(
-  "0001_lap_boards.sql",
-  "0002_race_results.sql",
-  "0003_usage.sql",
-  "0004_admin_numbers.sql",
-  "0005_lc26.sql",
-  "0006_lap_counts.sql",
-  "0007_lap_input.sql",
-  "0008_awards.sql",
-  "0009_lap_setup.sql",
-);
-const FULL = `${PRE_0010}\n${sql("0010_driver_profile_index.sql")}`;
+const PRE_0010 = sql(...migrationFiles.filter((f) => f < "0010"));
+const WITH_0010 = sql(...migrationFiles.filter((f) => f < "0017"));
+const FULL = sql(...migrationFiles);
 const NOW = Date.UTC(2026, 10, 23, 12);
 
 let seq = 0;
@@ -400,18 +393,34 @@ async function main(): Promise<void> {
     }
   }
 
-  // 4. SQLite EXPLAIN QUERY PLAN: index use with migration 0010 and pre-0010 fallback --------------------------------
+  // 4. SQLite EXPLAIN QUERY PLAN: summary-table index use (0019) and legacy fallbacks (0010 and pre-0010) ------------
   {
     const { DatabaseSync } = await import("node:sqlite");
     const { sql: qSql, binds } = driverProfileQuery("alice");
 
-    const with0010 = new DatabaseSync(":memory:");
-    with0010.exec(FULL);
-    const plan0010 = (with0010.prepare(`EXPLAIN QUERY PLAN ${qSql}`).all(...(binds as (string | number)[])) as { detail: string }[])
+    const with0019 = new DatabaseSync(":memory:");
+    with0019.exec(FULL);
+    const plan0019 = (with0019.prepare(`EXPLAIN QUERY PLAN ${qSql}`).all(...(binds as (string | number)[])) as { detail: string }[])
       .map((r) => r.detail)
       .join(" | ");
     check(
-      "index (0010): seeks laps_driver then covering index laps_board_driver with no full laps scan",
+      "index (0019): seeks board_best_driver, board_best_order, board_counts and laps PK with no laps scan",
+      /SEARCH board_best USING INDEX board_best_driver/.test(plan0019) &&
+        /SEARCH o USING COVERING INDEX board_best_order/.test(plan0019) &&
+        /SEARCH c USING INDEX sqlite_autoindex_board_counts_1/.test(plan0019) &&
+        /SEARCH l USING INDEX sqlite_autoindex_laps_1/.test(plan0019) &&
+        !/SCAN (?:laps|l|board_best|board_counts)\b/.test(plan0019),
+      plan0019,
+    );
+
+    const legacy = legacyDriverProfileQuery("alice");
+    const with0010 = new DatabaseSync(":memory:");
+    with0010.exec(WITH_0010);
+    const plan0010 = (with0010.prepare(`EXPLAIN QUERY PLAN ${legacy.sql}`).all(...(legacy.binds as (string | number)[])) as { detail: string }[])
+      .map((r) => r.detail)
+      .join(" | ");
+    check(
+      "index (legacy 0010): seeks laps_driver then covering index laps_board_driver with no full laps scan",
       /SEARCH laps USING INDEX laps_driver/.test(plan0010) &&
         /SEARCH l USING COVERING INDEX laps_board_driver/.test(plan0010) &&
         !/SCAN (?:laps|l)\b/.test(plan0010),
@@ -420,11 +429,11 @@ async function main(): Promise<void> {
 
     const pre0010 = new DatabaseSync(":memory:");
     pre0010.exec(PRE_0010);
-    const planPre = (pre0010.prepare(`EXPLAIN QUERY PLAN ${qSql}`).all(...(binds as (string | number)[])) as { detail: string }[])
+    const planPre = (pre0010.prepare(`EXPLAIN QUERY PLAN ${legacy.sql}`).all(...(legacy.binds as (string | number)[])) as { detail: string }[])
       .map((r) => r.detail)
       .join(" | ");
     check(
-      "index (pre-0010): still seeks laps_driver and laps_board with no full laps scan",
+      "index (legacy pre-0010): still seeks laps_driver and laps_board with no full laps scan",
       /SEARCH laps USING INDEX laps_driver/.test(planPre) &&
         /SEARCH l USING INDEX laps_board/.test(planPre) &&
         !/SCAN (?:laps|l)\b/.test(planPre),

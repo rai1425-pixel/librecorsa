@@ -34,7 +34,7 @@
 import { CIRCUIT_IDS } from "./admin";
 import { currentBoardBase, lapPhysicsVersion, MAX_LAP_REVISION } from "../../src/lib/sim/lap-types";
 import { isVehicleModelId } from "../../src/types/f1";
-import { ALL_CARS, askedBoardBase, currentPhysicsWhere } from "./board";
+import { ALL_CARS, askedBoardBase, currentPhysicsWhere, missingKeptOrder } from "./board";
 import { TRACK_ID_RE } from "./lap-check";
 import { sharedRows } from "./shared-answers";
 import { utcDay } from "./usage";
@@ -53,9 +53,66 @@ async function countOr0(db: D1Database, sql: string, binds: unknown[]): Promise<
   }
 }
 
+function missingBoardLaps(err: unknown): boolean {
+  return missingKeptOrder(err) || /no such column: (?:[a-z_]+\.)?laps\b/i.test(err instanceof Error ? err.message : String(err));
+}
+
+async function countWithFallback(
+  db: D1Database,
+  primarySql: string,
+  primaryBinds: unknown[],
+  fallbackSql: string,
+  fallbackBinds: unknown[],
+  isMissing: (err: unknown) => boolean,
+): Promise<number> {
+  try {
+    const row = await db.prepare(primarySql).bind(...primaryBinds).first<{ n: number | null }>();
+    return Math.max(0, Math.floor(Number(row?.n ?? 0)) || 0);
+  } catch (err) {
+    if (!isMissing(err)) return 0;
+    return countOr0(db, fallbackSql, fallbackBinds);
+  }
+}
+
 export interface CircuitTotals {
   laps: number;
   drivers: number;
+}
+
+/** Builds the summary-table SQL queries (and legacy laps fallbacks) used by `circuitTotals` */
+export function circuitTotalsQueries(track: string, vehicle: string, physics?: number) {
+  const allCars = vehicle === ALL_CARS;
+  const car = allCars ? "" : " AND vehicle = ?";
+  const carBind = allCars ? [] : [vehicle];
+  const stored = {
+    sql: allCars
+      ? "SELECT SUM(laps) AS n FROM board_counts WHERE track_id = ? AND +event = ''"
+      : "SELECT SUM(laps) AS n FROM board_counts WHERE track_id = ? AND vehicle = ? AND event = ''",
+    binds: [track, ...carBind],
+    fallbackSql: `SELECT COUNT(*) AS n FROM laps WHERE track_id = ?${car} AND event = ''`,
+    fallbackBinds: [track, ...carBind],
+  };
+  let drivers: { sql: string; binds: unknown[]; fallbackSql: string; fallbackBinds: unknown[] };
+  if (allCars) {
+    const current = currentPhysicsWhere(physics ?? currentBoardBase(track));
+    const where = `track_id = ? AND event = '' AND ${current.sql}`;
+    const binds = [track, ...current.binds];
+    drivers = {
+      sql: `SELECT COUNT(DISTINCT name_key) AS n FROM board_best WHERE ${where}`,
+      binds,
+      fallbackSql: `SELECT COUNT(DISTINCT name_key) AS n FROM laps WHERE ${where}`,
+      fallbackBinds: binds,
+    };
+  } else {
+    const rev = physics ?? lapPhysicsVersion(vehicle as never, track);
+    drivers = {
+      sql: "SELECT drivers AS n FROM board_counts WHERE track_id = ? AND vehicle = ? AND event = '' AND physics = ?",
+      binds: [track, vehicle, rev],
+      fallbackSql: "SELECT COUNT(DISTINCT name_key) AS n FROM laps WHERE track_id = ? AND vehicle = ? AND physics = ? AND event = ''",
+      fallbackBinds: [track, vehicle, rev],
+    };
+  }
+  return { stored, drivers, car, carBind };
 }
 
 /**
@@ -63,24 +120,12 @@ export interface CircuitTotals {
  * revision `physics`, else the board laps go on now)
  */
 export async function circuitTotals(db: D1Database, track: string, vehicle: string, physics?: number): Promise<CircuitTotals> {
-  const allCars = vehicle === ALL_CARS;
-  const car = allCars ? "" : " AND vehicle = ?";
-  const carBind = allCars ? [] : [vehicle];
-  let driversWhere: string;
-  let driversBinds: unknown[];
-  if (allCars) {
-    const current = currentPhysicsWhere(physics ?? currentBoardBase(track));
-    driversWhere = `track_id = ? AND event = '' AND ${current.sql}`;
-    driversBinds = [track, ...current.binds];
-  } else {
-    driversWhere = "track_id = ? AND vehicle = ? AND physics = ? AND event = ''";
-    driversBinds = [track, vehicle, physics ?? lapPhysicsVersion(vehicle as never, track)];
-  }
+  const { stored: storedQ, drivers: driversQ, car, carBind } = circuitTotalsQueries(track, vehicle, physics);
   const [stored, counted, drivers] = await Promise.all([
     // A weekly challenge's lap is stored on the open board as well: the open board alone counts each once
-    countOr0(db, `SELECT COUNT(*) AS n FROM laps WHERE track_id = ?${car} AND event = ''`, [track, ...carBind]),
+    countWithFallback(db, storedQ.sql, storedQ.binds, storedQ.fallbackSql, storedQ.fallbackBinds, missingBoardLaps),
     countOr0(db, `SELECT SUM(laps) AS n FROM usage_daily WHERE track_id = ?${car}`, [track, ...carBind]),
-    countOr0(db, `SELECT COUNT(DISTINCT name_key) AS n FROM laps WHERE ${driversWhere}`, driversBinds),
+    countWithFallback(db, driversQ.sql, driversQ.binds, driversQ.fallbackSql, driversQ.fallbackBinds, missingKeptOrder),
   ]);
   return { laps: Math.max(stored, counted), drivers };
 }

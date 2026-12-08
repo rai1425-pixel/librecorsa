@@ -158,7 +158,7 @@ async function main(): Promise<void> {
   {
     const raw = fakeD1(FULL);
     await seed(raw);
-    const c = counted(raw, "PARTITION BY track_id, vehicle, physics, name_key");
+    const c = counted(raw, "WHERE c.event = '' AND c.drivers >= ?");
     const db = c.db;
     const names = [["alice"], ["bob", "dave"], ["alice", "bob", "rival1"], ["nobody"]];
     const reads = [];
@@ -200,7 +200,7 @@ async function main(): Promise<void> {
   {
     // The weekly podiums: kept for PODIUMS_KEPT_MS, then read again
     const raw = fakeD1(FULL);
-    const c = counted(raw, "PARTITION BY event, physics, name_key");
+    const c = counted(raw, "WHERE event > '' AND drivers > 0");
     const week = "2026-W49";
     await addLap(raw, { name: "Alice", track: "spielberg", vehicle: "amg-gt3", ms: 88_000, event: week });
     const at = Date.UTC(2026, 11, 2, 12); // during 2026-W49

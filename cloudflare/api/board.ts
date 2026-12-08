@@ -202,7 +202,7 @@ const KEPT_ME = "(SELECT lap_time_ms AS t, created_at AS c, lap_id AS i FROM boa
 /** The rows before `me` in the board's order (the time first, so the index takes the range) */
 const KEPT_BEFORE_ME = "b.lap_time_ms <= me.t AND (b.lap_time_ms, b.created_at, b.lap_id) < (me.t, me.c, me.i)";
 
-function missingKeptOrder(err: unknown): boolean {
+export function missingKeptOrder(err: unknown): boolean {
   return /no such table: board_(best|counts)/i.test(err instanceof Error ? err.message : String(err));
 }
 
