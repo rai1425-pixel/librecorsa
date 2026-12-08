@@ -45,7 +45,7 @@ export const GGV_TABLES: Record<VehicleModelId, GgvTable> = {
   // weight and longer wheelbase corner ≈ 1-2 % over the AMG's, and it brakes and pulls as the AMG does
   'lc-gt3': {
     speedsMs: [15, 25, 35, 45, 55, 65, 75, 85],
-    latG: [1.64, 1.72, 1.82, 1.96, 2.12, 2.29, 2.45, 2.53],
+    latG: [1.63, 1.71, 1.82, 1.96, 2.11, 2.29, 2.45, 2.53],
     brakeG: [1.68, 1.76, 1.87, 1.99, 2.13, 2.26, 2.33, 2.41],
     accelG: [0.81, 0.71, 0.55, 0.4, 0.27, 0.16, 0.04, -0.4],
     lockKappa: Math.tan((320 / 12.6) * (Math.PI / 180)) / 2.7,

@@ -11,6 +11,7 @@
  *               electronics): those were fitted to reference GT3 telemetry and describe the class, not that car's
  *               shape, so the LC-GT3 starts from them and moves only what its own design changes
  *  - [derived]  computed from other values in this file
+ *  - [ref]      the range the front-engined GT3s of the class span (docs/cars/lc-gt3.md, "Class reference")
  *
  * Its own design: a 5.4 L naturally aspirated flat-plane V8 that revs to 8000 rpm (more top end and less low-down
  * torque than the AMG's 6.2 L cross-plane), a 2.70 m wheelbase, a little more weight on the rear axle (47.5 %
@@ -148,9 +149,12 @@ export const LC_GT3_CONFIG = {
     totalMassKg: MASS,
     frontWeightFraction: FRONT_WEIGHT,
     wheelbase: WHEELBASE,
-    // Within the GT3 width limit with the arches [reg]
-    trackWidthFront: 1.76,
-    trackWidthRear: 1.735,
+    // The tyres' outer faces 1.0075 m a side on both axles (315 front, 325 rear), inside the body's 1.024 m half-width,
+    // so the arches cover the wheels from above [reg: Art. 1102.1]; the front-engined GT3s of the class run 1.62–1.75 m
+    // front and 1.64–1.72 m rear [ref]. Narrower than the AMG's 1.75/1.72 by 5 and 3 cm, which costs < 0.5 % of steady
+    // lateral g and leaves the understeer gradient as it was, so the anti-roll bars are unchanged
+    trackWidthFront: 1.7,
+    trackWidthRear: 1.69,
     cgHeight: CG_HEIGHT,
     // The AMG's box scaled to the longer wheelbase [derived]
     inertia: { pitch: 1915, roll: 500, yaw: 2265 },

@@ -10,7 +10,7 @@ LibreCorsa's own GT3 car: an original design that is not modelled on, and carrie
 | Power | ≈ 408 kW (547 hp) at the crank on the BoP restrictors; 354 kW (475 hp) at the driveshafts under the BoP cap |
 | Gearbox | Six-speed sequential, paddle shift; sprint and low-drag ratio sets |
 | Weight | 1365 kg with driver, no fuel (the endurance BoP weight); 47.5 % front |
-| Wheelbase / track | 2.70 m / 1.76 m front, 1.735 m rear |
+| Wheelbase / track | 2.70 m / 1.70 m front, 1.69 m rear |
 | Wheels and tyres | 18 in centre-lock; GT3 slicks 315 front, 325 rear |
 | Electronics | 12-position ABS, traction control on engine output (three dials); no stability control |
 
@@ -31,9 +31,9 @@ Art. 257A governs how a homologated GT3 car is raced and checked; its numeric li
 - **Complete wheels at most 14 in wide and 28 in in diameter** (Art. 901): 18 in rims on 315/325 slicks
   (≈ 27 in diameter).
 - **Ground clearance at least 50 mm** at any time (Art. 1200.1): static ride heights 55 mm front, 70 mm rear.
-- **The wheel above the hub centreline must not be visible in plan or front view** (Art. 1102.1): the arches cover
-  it but for the tyres' outer shoulders, which stand up to 3 cm proud of them from above (open: the 1.76 m track puts
-  the tyres' outer faces at 1.04 m a side, past the 1.02 m arches; narrowing the track to ≈ 1.70 m would clear it).
+- **The wheel above the hub centreline must not be visible in plan or front view** (Art. 1102.1): the 1.70 m front
+  and 1.69 m rear tracks put the tyres' outer faces at 1.0075 m a side on both axles, inside the body's 1.024 m
+  half-width. The model is built on the same tracks (`TRACK_F`, `TRACK_R` in `scripts/cars/build_lc_gt3_body.py`).
 - **Rain light within 10 cm of the centreline, at least 35 cm above the reference plane and 45 cm behind the rear wheel
   centreline** (Art. 503.3.c): on the centre line under the tail lozenge, 0.44 m up and 0.59 m behind the rear axle.
   The headlamps are the slit lamps at the nose's corners, with no extra lamps (Art. 503.1).
@@ -58,6 +58,30 @@ Source: FIA Appendix J, Art. 257A, 2026 edition (WMSC 23.06.2026),
 
 Cornering, braking and traction against speed (`scripts/ai/measure-ggv.ts --car lc-gt3`) are within ≈ 2 % of the
 AMG's: its rearward weight and longer wheelbase corner a little better, and it brakes and pulls as the AMG does.
+
+## Class reference
+
+The car's numbers were checked against the front-engined GT3s in Assetto Corsa (BMW Z4 GT3, Mercedes SLS AMG GT3,
+Mercedes-AMG GT3, Nissan GT-R GT3 and a Lexus RC F GT3 mod) for where the class sits. Only their numbers were read;
+nothing of theirs is used. Their files share much of one template (the same dampers, gear lists and brake torque), and
+AC's units for the diff, the inertia box and the bars differ from this sim's, so they bound the class rather than set
+values.
+
+| | Reference range | LC-GT3 |
+|---|---|---|
+| Mass with driver, no fuel | 1305–1375 kg | 1365 kg |
+| Front weight | 48–55.5 % | 47.5 % (front-mid V8 and rear transaxle, as the two Mercedes at 48 %) |
+| Wheelbase | 2.51–2.78 m | 2.70 m |
+| Track front / rear | 1.62–1.75 m / 1.64–1.72 m | 1.70 m / 1.69 m (was 1.76 / 1.735, wider than all five) |
+| Tyres front / rear | 300–330 / 310–330 mm, 0.340–0.355 m radius, 18 in | 315 / 325 mm, 0.340 / 0.3525 m |
+| Limiter | 7000–8750 rpm (the NA V8s: 7700 and 8750) | 8000 rpm |
+| Engine + gearbox inertia | 0.130–0.135 + 0.018 kg·m² | 0.118 + 0.017 kg·m² (flat-plane crank) |
+| Brake front share | 0.60–0.72 | 0.635 |
+| Minimum ride height | 50–55 mm | 55 mm front, 70 mm rear static |
+
+Narrowing the tracks cost under 0.5 % of steady lateral g (1.966 → 1.961 g at 162 km/h on the flat pad) and left the
+understeer gradient unchanged (1.58 °/g), so the anti-roll bars were left as they were: rescaling them to hold each
+axle's roll stiffness (front 71 → 88 kN/m, rear 37.5 → 46.6 kN/m) measured the same.
 
 ## Body
 
