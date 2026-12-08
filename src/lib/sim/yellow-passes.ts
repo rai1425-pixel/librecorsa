@@ -62,11 +62,20 @@ export class YellowPassJudge {
   private readonly ahead = new Set<string>();
   private readonly orders: Order[] = [];
   private seeded = false;
+  private readonly byCodeBuf = new Map<string, PassCar>();
+  private readonly eventsBuf: YellowPassEvent[] = [];
 
   reset(): void {
     this.ahead.clear();
     this.orders.length = 0;
     this.seeded = false;
+    this.byCodeBuf.clear();
+    this.eventsBuf.length = 0;
+  }
+
+  /** True while at least one give-back order is pending */
+  get hasOrders(): boolean {
+    return this.orders.length > 0;
   }
 
   /**
@@ -102,40 +111,70 @@ export class YellowPassJudge {
    * are only followed meanwhile. Returns the calls made this frame
    */
   update(dtS: number, meDistM: number, cars: readonly PassCar[], level: YellowLevel, active: boolean): YellowPassEvent[] {
-    const events: YellowPassEvent[] = [];
-    const byCode = new Map(cars.map((c) => [c.code, c]));
-    if (active && this.seeded) {
-      for (const c of cars) {
-        const wasAhead = this.ahead.has(c.code);
-        if (wasAhead && c.distM < meDistM && level > 0 && !c.exempt && !this.orders.some((o) => o.code === c.code)) {
-          this.orders.push({ code: c.code, double: level === 2, ageS: 0, behindS: 0 });
-          events.push({ kind: "order", code: c.code, double: level === 2 });
+    const events = this.eventsBuf;
+    events.length = 0;
+    if (level === 0 && this.orders.length === 0) {
+      this.ahead.clear();
+      for (let i = 0; i < cars.length; i++) {
+        const c = cars[i];
+        if (c.distM > meDistM) this.ahead.add(c.code);
+      }
+      this.seeded = true;
+      return events;
+    }
+    if (active && this.seeded && level > 0) {
+      for (let i = 0; i < cars.length; i++) {
+        const c = cars[i];
+        if (this.ahead.has(c.code) && c.distM < meDistM && !c.exempt) {
+          let alreadyOrdered = false;
+          for (let j = 0; j < this.orders.length; j++) {
+            if (this.orders[j].code === c.code) {
+              alreadyOrdered = true;
+              break;
+            }
+          }
+          if (!alreadyOrdered) {
+            this.orders.push({ code: c.code, double: level === 2, ageS: 0, behindS: 0 });
+            events.push({ kind: "order", code: c.code, double: level === 2 });
+          }
         }
       }
     }
-    for (let i = this.orders.length - 1; i >= 0; i--) {
-      const o = this.orders[i];
-      const c = byCode.get(o.code);
-      if (!c || c.gone) {
-        this.orders.splice(i, 1);
-        events.push({ kind: "dropped", code: o.code, double: o.double });
-        continue;
+    if (this.orders.length > 0) {
+      const byCode = this.byCodeBuf;
+      byCode.clear();
+      for (let i = 0; i < cars.length; i++) {
+        const c = cars[i];
+        byCode.set(c.code, c);
       }
-      if (!active) continue;
-      o.ageS += dtS;
-      o.behindS = c.distM >= meDistM + RETURNED_GAP_M ? o.behindS + dtS : 0;
-      if (o.behindS >= RETURNED_HOLD_S) {
-        this.orders.splice(i, 1);
-        events.push({ kind: "returned", code: o.code, double: o.double });
-      } else if (o.ageS >= PASS_MONITOR_S + GIVE_BACK_S) {
-        const many = this.orders.length > 1;
-        this.orders.splice(i, 1);
-        const seconds = o.double || many ? DOUBLE_YELLOW_PASS_PENALTY_S : YELLOW_PASS_PENALTY_S;
-        events.push({ kind: "penalty", code: o.code, double: o.double, seconds });
+      for (let i = this.orders.length - 1; i >= 0; i--) {
+        const o = this.orders[i];
+        const c = byCode.get(o.code);
+        if (!c || c.gone) {
+          this.orders.splice(i, 1);
+          events.push({ kind: "dropped", code: o.code, double: o.double });
+          continue;
+        }
+        if (!active) continue;
+        o.ageS += dtS;
+        o.behindS = c.distM >= meDistM + RETURNED_GAP_M ? o.behindS + dtS : 0;
+        if (o.behindS >= RETURNED_HOLD_S) {
+          this.orders.splice(i, 1);
+          events.push({ kind: "returned", code: o.code, double: o.double });
+        } else if (o.ageS >= PASS_MONITOR_S + GIVE_BACK_S) {
+          const many = this.orders.length > 1;
+          this.orders.splice(i, 1);
+          const seconds = o.double || many ? DOUBLE_YELLOW_PASS_PENALTY_S : YELLOW_PASS_PENALTY_S;
+          events.push({ kind: "penalty", code: o.code, double: o.double, seconds });
+        }
       }
+      byCode.clear();
     }
     this.ahead.clear();
-    for (const c of cars) if (c.distM > meDistM) this.ahead.add(c.code);
+    for (let i = 0; i < cars.length; i++) {
+      const c = cars[i];
+      if (c.distM > meDistM) this.ahead.add(c.code);
+    }
     this.seeded = true;
     return events;
   }
