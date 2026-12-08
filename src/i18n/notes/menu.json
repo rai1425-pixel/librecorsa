@@ -701,6 +701,8 @@
   "showroom.bestHere": "Table header: the player personal best lap time on the current circuit in this car.",
   "showroom.modelBy": "Credit line: who made the 3D model. {author} is a name, never translated.",
   "showroom.dragHint": "Hint in the free car viewer (mouse or touch).",
+  "showroom.openPanels": "Button in the car viewer: opens the car's doors (and its bonnet or boot where they open too) so the player can look inside. Only shown for cars whose doors open.",
+  "showroom.closePanels": "The same button once the doors are open: shuts the doors, bonnet and boot again.",
   "showroom.turn": "Prompt bar label: the right stick turns the camera around the car.",
   "showroom.zoom": "Prompt bar label: the triggers zoom.",
   "showroom.free": "Camera mode option: the player turns the camera by hand.",

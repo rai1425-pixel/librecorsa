@@ -181,8 +181,12 @@ export const ShowroomPage: React.FC<LayoutProps> = ({ model, props, onViewer, tx
 
 export const ViewerLayout: React.FC<
   LayoutProps & { shot: Extract<ShowroomShot, "viewer" | "cinematic">; onShot: (s: "viewer" | "cinematic") => void; onClose: () => void }
-> = ({ model, tx, tp, shot, onShot, onClose }) => {
+> = ({ model, props, tx, tp, shot, onShot, onClose }) => {
+  // The car's doors, bonnet and boot, where it has them: the one button the viewer's focus goes to
+  const panels = props.panels?.available && props.onPanels ? props.panels : null;
+  const panelsLabel = panels?.open ? tx("closePanels") : tx("openPanels");
   const prompts: Prompt[] = [
+    ...(panels ? [{ action: "select" as const, label: panelsLabel }] : []),
     ...(shot === "viewer"
       ? [
           { action: "move" as const, label: tx("turn"), pad: "rs" as const },
@@ -198,17 +202,31 @@ export const ViewerLayout: React.FC<
         <div className="pointer-events-auto">
           <BackButton onClick={onClose} label={tx("done")} />
         </div>
-        <div className="pointer-events-auto" data-nav-skip="">
-          <Segmented
-            aria-label={tx("cameraMode")}
-            size="sm"
-            options={[
-              { id: "viewer", label: tx("free") },
-              { id: "cinematic", label: tx("filmed") },
-            ]}
-            value={shot}
-            onChange={onShot}
-          />
+        <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-2">
+          {panels ? (
+            <Button
+              data-nav-default=""
+              variant="secondary"
+              size="sm"
+              icon={<Icon name="car" />}
+              aria-pressed={panels.open}
+              onClick={() => props.onPanels!(!panels.open)}
+            >
+              {panelsLabel}
+            </Button>
+          ) : null}
+          <div data-nav-skip="">
+            <Segmented
+              aria-label={tx("cameraMode")}
+              size="sm"
+              options={[
+                { id: "viewer", label: tx("free") },
+                { id: "cinematic", label: tx("filmed") },
+              ]}
+              value={shot}
+              onChange={onShot}
+            />
+          </div>
         </div>
       </div>
       <div className="flex flex-col gap-2">

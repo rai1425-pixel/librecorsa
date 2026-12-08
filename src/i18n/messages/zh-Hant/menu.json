@@ -1307,6 +1307,8 @@
     "gotIt": "知道了"
   },
   "showroom": {
+    "openPanels": "打開車門",
+    "closePanels": "關閉車門",
     "back": "返回",
     "done": "完成",
     "actions": "展示間操作",

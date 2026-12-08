@@ -162,6 +162,9 @@ export interface TitleMenuProps extends PauseMenuProps {
   onShowroomCamera?: (state: ShowroomState | null) => void;
   /** The player turned, tilted or zoomed the showroom's camera */
   onShowroomNudge?: (yaw: number, pitch: number, zoom: number) => void;
+  /** The car's doors, bonnet and boot for the showroom's viewer (drive-session `carPanels` / `setCarPanels`) */
+  showroomPanels?: { readonly available: boolean; readonly open: boolean };
+  onShowroomPanels?: (open: boolean) => void;
   /**
    * The car rule of the room or scheduled race the player is in. A scheduled race's lobby is not passed as `lobby`
    * (it shows on the Races card, not as a room), so the car browser takes its rule from here
@@ -1277,6 +1280,8 @@ export const TitleMenu: React.FC<TitleMenuProps> = (props) => {
         onClose={closeShowroom}
         onCamera={props.onShowroomCamera}
         onNudge={props.onShowroomNudge}
+        panels={props.showroomPanels}
+        onPanels={props.onShowroomPanels}
       />
     );
   }

@@ -13,6 +13,8 @@ import { LC25_CAR_CONFIG } from "@/lib/sim/f12025-car/Lc25Config";
 import { lc26OnRigidBody } from "./lc26-engine";
 import { AMG_GT3_SIM_PROFILE, createAmgGt3Sim } from "@/lib/sim/gt3/AmgGt3Sim";
 import { AMG_GT3_CONFIG } from "@/lib/sim/gt3/AmgGt3Config";
+import { LC_GT3_SIM_PROFILE, createLcGt3Sim } from "@/lib/sim/gt3/LcGt3Sim";
+import { LC_GT3_CONFIG } from "@/lib/sim/gt3/LcGt3Config";
 import { SUZUKI_LIANA_SIM_PROFILE, createSuzukiLianaSim } from "@/lib/sim/road/SuzukiLianaSim";
 import { SUZUKI_LIANA_CONFIG } from "@/lib/sim/road/SuzukiLianaConfig";
 import { MTR_496R_SIM_PROFILE, createMtr496rSim } from "@/lib/sim/proto/Mtr496rSim";
@@ -136,6 +138,19 @@ export const VEHICLE_MODELS: Readonly<Record<VehicleModelId, VehicleModel>> = {
     simProfile: AMG_GT3_SIM_PROFILE,
     rigConfig: AMG_GT3_CONFIG,
     gt3Cockpit: true,
+    floorSparks: false,
+  },
+  // LibreCorsa's own GT3: its body is its own GLB, which brings its own cameras
+  "lc-gt3": {
+    id: "lc-gt3",
+    classId: "gt3",
+    createSim: (track, trackRoot, bodyPlan) => createLcGt3Sim(track, trackRoot, bodyPlan),
+    limiterRpm: LC_GT3_CONFIG.gearbox.gears.redline_rpm,
+    telemetryMaxRpm: 8750,
+    tyreSetupRanges: LC_GT3_SIM_PROFILE,
+    simProfile: LC_GT3_SIM_PROFILE,
+    rigConfig: LC_GT3_CONFIG,
+    gt3Cockpit: false,
     floorSparks: false,
   },
   liana: {

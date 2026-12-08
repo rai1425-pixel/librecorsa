@@ -16,6 +16,7 @@ import { LC26_CHASSIS } from "./lc26-data";
 import { F12026_CAR_CONFIG } from "./f12026-car/F12026CarConfig";
 import { LC25_CAR_CONFIG } from "./f12025-car/Lc25Config";
 import { AMG_GT3_CONFIG } from "./gt3/AmgGt3Config";
+import { LC_GT3_CONFIG } from "./gt3/LcGt3Config";
 import { BMW_M6_GT3_CONFIG } from "./gt3/BmwM6Gt3Config";
 import { SUZUKI_LIANA_CONFIG } from "./road/SuzukiLianaConfig";
 import { MTR_496R_CONFIG } from "./proto/Mtr496rConfig";
@@ -38,6 +39,7 @@ export const SETUP_CLASS: Record<VehicleModelId, SetupClassId> = {
   lc25: "f1",
   "f12026-car": "f1",
   "amg-gt3": "gt3",
+  "lc-gt3": "gt3",
   "bmw-m6-gt3": "gt3",
   // A closed road car: the GT3 sheet (tyres, electronics, mechanical grip, dampers, fuel)
   liana: "gt3",
@@ -176,6 +178,7 @@ const BASELINES: Record<VehicleModelId, CarBaseline> = {
   "f12026-car": rigidBaseline(F12026_CAR_CONFIG, "f12026-car"),
   lc25: rigidBaseline(LC25_CAR_CONFIG, "lc25"),
   "amg-gt3": { ...rigidBaseline(AMG_GT3_CONFIG, "amg-gt3"), brakeBiasRangePct: [56, 70] },
+  "lc-gt3": { ...rigidBaseline(LC_GT3_CONFIG, "lc-gt3"), brakeBiasRangePct: [56, 70] },
   // Its adjuster [spec setup.ini FRONT_BIAS]
   // The setup's 52-80 % is of the line pressure: on the bigger front calipers 63.3-86.4 % of the torque, here on the
   // 0.3 % clicks through the default 66.1
@@ -214,6 +217,7 @@ const CONFIGS: Record<VehicleModelId, CarPhysicsConfig | null> = {
   lc25: LC25_CAR_CONFIG as unknown as CarPhysicsConfig,
   "f12026-car": F12026_CAR_CONFIG as unknown as CarPhysicsConfig,
   "amg-gt3": AMG_GT3_CONFIG as unknown as CarPhysicsConfig,
+  "lc-gt3": LC_GT3_CONFIG as unknown as CarPhysicsConfig,
   "bmw-m6-gt3": BMW_M6_GT3_CONFIG as unknown as CarPhysicsConfig,
   liana: SUZUKI_LIANA_CONFIG as unknown as CarPhysicsConfig,
   "mtr-496r": MTR_496R_CONFIG as unknown as CarPhysicsConfig,
@@ -234,7 +238,7 @@ const CONFIGS: Record<VehicleModelId, CarPhysicsConfig | null> = {
 export const NO_DAMPERS: ReadonlySet<VehicleModelId> = new Set(["ka100"]);
 
 /** Cars whose electronics have the third traction dial, for the driven axle's slide */
-const TC_SLIP_ANGLE_CARS: ReadonlySet<VehicleModelId> = new Set(["amg-gt3", "lc-lmdh"]);
+const TC_SLIP_ANGLE_CARS: ReadonlySet<VehicleModelId> = new Set(["amg-gt3", "lc-gt3", "lc-lmdh"]);
 
 /**
  * An anti-roll bar on the games' 1–21 scale (11 the baseline, 5 % a step), with 0 "Detached" (the bar off, −100 %) on

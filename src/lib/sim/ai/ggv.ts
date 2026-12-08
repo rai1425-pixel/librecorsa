@@ -41,6 +41,15 @@ export const GGV_TABLES: Record<VehicleModelId, GgvTable> = {
     accelG: [0.805, 0.718, 0.551, 0.403, 0.272, 0.157, 0.046, -0.397],
     lockKappa: Math.tan((320 / 12.6) * (Math.PI / 180)) / 2.65,
   },
+  // Measured 2026-12-06 on the GT3 platform it shares with the AMG and the same balance of performance: its rearward
+  // weight and longer wheelbase corner ≈ 1-2 % over the AMG's, and it brakes and pulls as the AMG does
+  'lc-gt3': {
+    speedsMs: [15, 25, 35, 45, 55, 65, 75, 85],
+    latG: [1.64, 1.72, 1.82, 1.96, 2.12, 2.29, 2.45, 2.53],
+    brakeG: [1.68, 1.76, 1.87, 1.99, 2.13, 2.26, 2.33, 2.41],
+    accelG: [0.81, 0.71, 0.55, 0.4, 0.27, 0.16, 0.04, -0.4],
+    lockKappa: Math.tan((320 / 12.6) * (Math.PI / 180)) / 2.7,
+  },
   // Measured 2026-12-02 on the mod's own tyre tables: it corners 15-20 % under the AMG and brakes 8-20 % under it, held
   // by its front axle
   'bmw-m6-gt3': {

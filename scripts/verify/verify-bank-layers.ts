@@ -25,6 +25,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
   drivelineMix,
+  gearWhineMix,
   loadFilterHz,
   connectEq3,
   LoopGrid,
@@ -172,6 +173,14 @@ function mixingMaths(): void {
   check("a quarter of the torque is half the way up from the floor (square root)", near(quarter.level, 0.12 + 0.88 * 0.5, 1e-9), quarter.level.toFixed(3));
   check("a reversing shaft is heard at its speed", near(drivelineMix(spec, -50, 0).axisKmh, 63.9, 0.01));
   check("a physics blow-up (NaN) leaves the layer at rest", drivelineMix(spec, NaN, NaN).axisKmh === 0 && near(drivelineMix(spec, NaN, NaN).level, 0.12, 1e-9));
+
+  const whine = { baseHz: 1000, teeth: [15, 18, 21, 23, 25, 27], gain: { int: 0.6, ext: 0.2 } };
+  check("gear whine: the pair in gear sets the pitch (4000 rpm in 1st: 1000 Hz)", near(gearWhineMix(whine, 4000, 1, 1, 1).rate, 1, 1e-9));
+  check("gear whine: the same revs in 6th whine higher", near(gearWhineMix(whine, 4000, 6, 1, 1).rate, 1.8, 1e-9));
+  check("gear whine: silent in neutral and reverse", gearWhineMix(whine, 4000, 0, 1, 1).gain === 0 && gearWhineMix(whine, 4000, -1, 1, 1).gain === 0);
+  check("gear whine: a cockpit sound more than a trackside one", near(gearWhineMix(whine, 6000, 3, 1, 1).gain, 0.6, 1e-9) && near(gearWhineMix(whine, 6000, 3, 1, 0).gain, 0.2, 1e-9));
+  check("gear whine: follows the load", near(gearWhineMix(whine, 6000, 3, 0.5, 1).gain, 0.3, 1e-9));
+  check("gear whine: a physics blow-up (NaN) is silent", gearWhineMix(whine, NaN, 3, 1, 1).gain === 0 && gearWhineMix(whine, 6000, 3, NaN, 1).gain === 0);
 
   const mgu = { baseRpm: 5000, fullKw: 200, gain: { int: 0.5, ext: 0.2 } };
   check("machine with no power reported is silent", mguMix(mgu, 6000, undefined, 1).gain === 0 && mguMix(mgu, 6000, 0, 1).gain === 0);

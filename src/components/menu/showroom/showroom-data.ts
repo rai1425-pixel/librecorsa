@@ -38,6 +38,10 @@ export interface ShowroomProps {
   onClose: () => void;
   onCamera: (state: ShowroomState | null) => void;
   onNudge: (yaw: number, pitch: number, zoom: number) => void;
+  /** The car's doors, bonnet and boot (drive-session `carPanels`): whether it has any, and whether they stand open */
+  panels?: { readonly available: boolean; readonly open: boolean };
+  /** Opens or shuts them (the viewer's button) */
+  onPanels?: (open: boolean) => void;
 }
 
 export interface ShowroomSpec {

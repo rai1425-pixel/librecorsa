@@ -17,11 +17,14 @@ import type {
   ExtSignalSource,
   Vec3,
 } from "./car-ext-fx-types";
-import { evaluateExtSignal, extNodeNameKeys, stepLagValue } from "./car-ext-signals";
+import { evaluateExtSignal, extNodeNameKeys, extraSlotOfSource, stepLagValue } from "./car-ext-signals";
 
 type ExtraSlot = ExtExtraSwitchDef["slot"];
 
 const EXTRA_SLOTS: readonly ExtraSlot[] = ["a", "b", "c", "d", "e", "f", "g", "h"];
+
+/** Animations that open the body: a switch driving one of these opens a door, the bonnet or the boot */
+const PANEL_KINDS: ReadonlySet<ExtAnimationEntry["kind"]> = new Set(["door", "hood", "boot"]);
 
 const ANALOG_SOURCES: ReadonlySet<ExtSignalSource> = new Set([
   "rpm",
@@ -125,6 +128,8 @@ function stepLinear(current: number, target: number, dtS: number, durationS: num
 export class CarExtAnimations {
   readonly found: boolean;
   readonly has3dWipers: boolean;
+  /** The extra switches that open a door, the bonnet or the boot here (an animation of this model is bound to them) */
+  readonly panelSlots: readonly ExtraSlot[];
 
   private readonly root: THREE.Object3D;
   private readonly opponent: boolean;
@@ -378,6 +383,12 @@ export class CarExtAnimations {
 
     this.mixer = mixer;
     this.has3dWipers = bound3dWipers;
+    const panels = new Set<ExtraSlot>();
+    for (const { entry } of [...this.clipTracks, ...this.proceduralTracks]) {
+      const slot = PANEL_KINDS.has(entry.kind) ? extraSlotOfSource(entry.source) : null;
+      if (slot) panels.add(slot);
+    }
+    this.panelSlots = EXTRA_SLOTS.filter((s) => panels.has(s));
 
     // 4. Bind physics-driven shaking / deforming mesh effects
     const physicsEntries = extFx.physicsMeshFx ?? [];
@@ -433,6 +444,11 @@ export class CarExtAnimations {
 
   getExtraSwitches(): Record<ExtraSlot, boolean> {
     return { ...this.switches };
+  }
+
+  /** One switch's state (no copy: for every frame) */
+  extraSwitchOn(slot: ExtraSlot): boolean {
+    return this.switches[slot] === true;
   }
 
   setExtraSwitch(slot: ExtraSlot, on: boolean): void {

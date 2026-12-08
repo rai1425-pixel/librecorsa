@@ -2179,6 +2179,7 @@ export class F12026CarSim implements SimulatorCar {
     const id = this.vehicleId;
     return id === 'lc25' ||
       id === 'amg-gt3' ||
+      id === 'lc-gt3' ||
       id === 'bmw-m6-gt3' ||
       id === 'liana' ||
       id === 'mtr-496r' ||

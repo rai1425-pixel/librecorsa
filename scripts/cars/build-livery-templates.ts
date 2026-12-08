@@ -1,6 +1,6 @@
 /**
  * Generates 2048x2048 livery painting templates, transparent line overlays, and 640px doc previews
- * for atlas-projected cars (`lc26`, `lc25`, `amg-gt3`, `bmw-m4-gt3`, `lc-lmdh`) using the exact
+ * for atlas-projected cars (`lc26`, `lc25`, `amg-gt3`, `bmw-m4-gt3`, `lc-lmdh`, `lc-gt3`) using the exact
  * shared projection math from `src/lib/render/livery-projection.ts`.
  *
  * Usage:
@@ -44,7 +44,7 @@ const LABEL_PAINT_MARGIN_PX = 8;
 const CLAMP_EDGE_EPS = 1e-3;
 const CLAMP_EDGE_STRIP_PX = 12;
 
-type TemplateCarId = "lc26" | "lc25" | "amg-gt3" | "bmw-m4-gt3" | "lc-lmdh";
+type TemplateCarId = "lc26" | "lc25" | "amg-gt3" | "bmw-m4-gt3" | "lc-lmdh" | "lc-gt3";
 type AnyPanelId = F1PanelId | PortedPanelId | F1UnfoldPanelId;
 
 interface BaseTarget {
@@ -62,7 +62,7 @@ interface F1TemplateTarget extends BaseTarget {
 
 interface PortedTemplateTarget extends BaseTarget {
   readonly kind: "ported";
-  readonly id: "amg-gt3" | "bmw-m4-gt3" | "lc-lmdh";
+  readonly id: "amg-gt3" | "bmw-m4-gt3" | "lc-lmdh" | "lc-gt3";
   readonly profile: PortedProjectionProfile;
 }
 
@@ -103,6 +103,13 @@ const TARGETS: readonly CarTemplateTarget[] = [
     title: "LC-LMDH Hypercar",
     glbRelPath: "lc-lmdh/model/lc-lmdh.glb",
     profile: PROCEDURAL_BODY_PROFILES["lc-lmdh"],
+  },
+  {
+    kind: "ported",
+    id: "lc-gt3",
+    title: "LC-GT3",
+    glbRelPath: "lc-gt3/model/lc-gt3.glb",
+    profile: PROCEDURAL_BODY_PROFILES["lc-gt3"],
   },
 ];
 

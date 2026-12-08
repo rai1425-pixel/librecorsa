@@ -1307,6 +1307,8 @@
     "gotIt": "확인"
   },
   "showroom": {
+    "openPanels": "문 열기",
+    "closePanels": "문 닫기",
     "back": "뒤로",
     "done": "완료",
     "actions": "쇼룸 작업",

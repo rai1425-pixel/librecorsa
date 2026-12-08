@@ -282,6 +282,12 @@ export interface Lc26AudioManifest {
   /** Electric machine whine: pitch from its speed, level from the power it puts in or takes out */
   mgu?: MguSpec;
   /**
+   * Straight-cut gear whine: the loaded gear pair's mesh, pitched by the input shaft (the engine's speed) times the
+   * teeth of that gear's input-shaft gear, so each gear has its own note that saws with the revs. The `transmission`
+   * loops stay the final drive's, on the driveshafts
+   */
+  gearWhine?: GearWhineSpec;
+  /**
    * Engine low-pass set by load alone, from `coastHz` on the overrun to `loadHz` at full load, the load smoothed
    * over `tauS` (default 0.025 s). Without it the filter follows revs and load as in any other bank
    */
@@ -299,6 +305,17 @@ export interface DrivelineSpec {
   /** Level with no torque on the shafts, 0..1 (default 0.15): gears turning unloaded still whine a little */
   floor?: number;
   /** Level per view (default 1): the whine is a cockpit sound more than a trackside one */
+  gain?: Partial<Record<Lc26View, number>>;
+}
+
+export interface GearWhineSpec extends RawLoopEntry {
+  /** Mesh frequency at which the loop plays at its recorded pitch (Hz) */
+  baseHz: number;
+  /** Teeth of the input-shaft gear of each forward pair, 1st first */
+  teeth: number[];
+  /** Level with no load on the gears, 0..1 (default 0.2), where the physics gives no driveshaft torque */
+  floor?: number;
+  /** Level per view (default 1) */
   gain?: Partial<Record<Lc26View, number>>;
 }
 
@@ -398,6 +415,27 @@ export function drivelineMix(
     axisKmh: Math.abs(Number.isFinite(shaftRadS) ? shaftRadS : 0) * spec.kmhPerRadS,
     onness: clamp01(0.5 + torque / (0.2 * Math.max(1, spec.torqueRefNm))),
     level: floor + (1 - floor) * Math.sqrt(clamp01(Math.abs(torque) / ref)),
+  };
+}
+
+/**
+ * Playback rate and level of the gear whine: the mesh of the pair in gear at the engine's speed, at `load` (0..1, the
+ * driveline's level); silent in neutral and reverse, and in a gear the spec has no teeth for
+ */
+export function gearWhineMix(
+  spec: Pick<GearWhineSpec, 'baseHz' | 'teeth' | 'gain'>,
+  rpm: number,
+  gear: number,
+  load: number,
+  viewMix: number
+): { rate: number; gain: number } {
+  const teeth = Number.isInteger(gear) && gear >= 1 ? spec.teeth[gear - 1] : undefined;
+  if (!teeth || !Number.isFinite(rpm) || rpm <= 0) return { rate: 1, gain: 0 };
+  const viewGain = (spec.gain?.ext ?? 1) * (1 - viewMix) + (spec.gain?.int ?? 1) * viewMix;
+  const meshHz = (rpm / 60) * teeth;
+  return {
+    rate: Math.min(4, Math.max(0.25, meshHz / Math.max(1, spec.baseHz))),
+    gain: viewGain * clamp01(Number.isFinite(load) ? load : 0),
   };
 }
 
@@ -777,6 +815,7 @@ export class Lc26SoundBank {
   /** Time since a `throttleCut` up-shift (s): the throttle is shut on every frame within `shift.cutS` of it */
   private cutT = Infinity;
   private mguVoice: LoopVoice | null = null;
+  private gearWhineVoice: LoopVoice | null = null;
   /** The engine played from its recorded sweeps (a `granular` bank, where the browser can), in place of its loops */
   private granular: GranularEngineNode | null = null;
   private readonly toneNodes: AudioNode[] = [];
@@ -926,6 +965,10 @@ export class Lc26SoundBank {
     if (manifest.mgu?.file && manifest.mgu.baseRpm > 0 && manifest.mgu.fullKw > 0) {
       this.mguVoice = new LoopVoice(ctx, this.bus, 0);
       rawLoops.push({ file: manifest.mgu.file, voice: this.mguVoice });
+    }
+    if (manifest.gearWhine?.file && manifest.gearWhine.baseHz > 0 && manifest.gearWhine.teeth?.length) {
+      this.gearWhineVoice = new LoopVoice(ctx, this.bus, 0);
+      rawLoops.push({ file: manifest.gearWhine.file, voice: this.gearWhineVoice });
     }
     // Per-view tone stage, between the view's bus and the shared engine filter
     for (const view of ['ext', 'int'] as Lc26View[]) {
@@ -1408,6 +1451,15 @@ export class Lc26SoundBank {
       this.transOff?.update(dsAxis, transLevel * Math.cos(transOnness * Math.PI * 0.5), true, now, dt, tau);
     }
 
+    // Gear whine: the loaded pair at the engine's speed, levelled by the driveshafts' torque where the physics gives it
+    // and by the pedal where it does not
+    if (this.gearWhineVoice && m.gearWhine) {
+      const floor = clamp01(m.gearWhine.floor ?? 0.2);
+      const load = drive ? drive.level : floor + (1 - floor) * effThrottle;
+      const whine = gearWhineMix(m.gearWhine, inp.rpm, inp.gear, load * dsFade, this.viewMix);
+      this.gearWhineVoice.set(whine.gain, whine.rate, now, dt, 0.03, 0.015);
+    }
+
     // Electric machine whine: silent unless the physics reports its power
     if (this.mguVoice && m.mgu) {
       const mgu = mguMix(m.mgu, inp.mguRpm ?? inp.rpm, inp.mguPowerKw, this.viewMix);
@@ -1571,6 +1623,7 @@ export class Lc26SoundBank {
     this.rollingVoice?.stop();
     this.bodyworkVoice?.stop();
     this.mguVoice?.stop();
+    this.gearWhineVoice?.stop();
     this.granular?.dispose();
     this.granular = null;
     for (const n of this.toneNodes) n.disconnect();
@@ -1651,6 +1704,7 @@ export function prefetchSoundBank(assetDir: string): void {
         ...(m.tractionControl ? [m.tractionControl.file] : []),
         ...[m.wind, m.tyreRolling, m.bodywork].filter((e): e is RawLoopEntry => !!e).map((e) => e.file),
         ...(m.mgu?.file ? [m.mgu.file] : []),
+        ...(m.gearWhine?.file ? [m.gearWhine.file] : []),
         ...(m.granular?.tracks ?? []).map((t) => t.file),
       ]);
       for (const f of files) {

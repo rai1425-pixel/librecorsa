@@ -15,13 +15,14 @@ import type {
   ExtAudioConfig,
   ExtExtraSwitchDef,
   ExtMirrorConfigEntry,
+  ExtSignalSource,
 } from "./car-ext-fx-types";
 import { CarExtLights } from "./car-ext-lights";
 import { CarExtMaterials } from "./car-ext-materials";
 import { CarExtAnimations } from "./car-ext-animations";
 import { CarExtParticles } from "./car-ext-particles";
 import { CarExtDisplays } from "./car-ext-displays";
-import { extNodeNameKeys } from "./car-ext-signals";
+import { extNodeNameKeys, extraSlotOfSource } from "./car-ext-signals";
 
 export interface CarExtFxControllerOptions {
   /** Opponent cars skip expensive interior displays, micro-vibrations, and extra point lights */
@@ -105,6 +106,29 @@ export function collectExtFxPreservedMaterials(extFx: CarExtFx | null | undefine
   return out;
 }
 
+/**
+ * The extra switches a car's extension effects use: the ones it declares (`extraSwitches`) and any a lamp, material or
+ * animation reads (an `extra_*` or `open_door` source anywhere in the manifest)
+ */
+export function extraSlotsInUse(extFx: CarExtFx | null | undefined): ExtExtraSwitchDef["slot"][] {
+  const used = new Set<ExtExtraSwitchDef["slot"]>();
+  if (!extFx) return [];
+  for (const def of extFx.extraSwitches ?? []) used.add(def.slot);
+  const walk = (v: unknown, depth: number) => {
+    if (!v || typeof v !== "object" || depth > 6) return;
+    if (Array.isArray(v)) {
+      for (const x of v) walk(x, depth + 1);
+      return;
+    }
+    const o = v as Record<string, unknown>;
+    const slot = typeof o.source === "string" ? extraSlotOfSource(o.source as ExtSignalSource) : null;
+    if (slot) used.add(slot);
+    for (const k in o) if (k !== "source") walk(o[k], depth + 1);
+  };
+  walk(extFx, 0);
+  return (["a", "b", "c", "d", "e", "f", "g", "h"] as const).filter((s) => used.has(s));
+}
+
 /** Each rig root's controller, for the loading's warm-up (`extFxOfRig`) */
 const controllerByRig = new WeakMap<THREE.Object3D, CarExtFxController>();
 
@@ -122,6 +146,8 @@ export class CarExtFxController {
   readonly animations: CarExtAnimations;
   readonly particles: CarExtParticles;
   readonly displays: CarExtDisplays;
+  /** The extra switches this car uses (`extraSlotsInUse`): the controls' Extra switch A and B work only these */
+  readonly extraSlots: readonly ExtExtraSwitchDef["slot"][];
 
   private readonly opponent: boolean;
   private elapsedS = 0;
@@ -145,6 +171,7 @@ export class CarExtFxController {
     this.animations = new CarExtAnimations(rigRoot, clips, extFx, { opponent: this.opponent });
     this.particles = new CarExtParticles(bodyGroup, extFx, { opponent: this.opponent });
     this.displays = new CarExtDisplays(bodyGroup, extFx, { opponent: this.opponent });
+    this.extraSlots = extraSlotsInUse(extFx);
 
     this.ctx = {
       dtS: 1 / 60,
@@ -231,6 +258,15 @@ export class CarExtFxController {
 
   getExtraSwitches(): Record<ExtExtraSwitchDef["slot"], boolean> {
     return this.animations.getExtraSwitches();
+  }
+
+  extraSwitchOn(slot: ExtExtraSwitchDef["slot"]): boolean {
+    return this.animations.extraSwitchOn(slot);
+  }
+
+  /** The extra switches that open a door, the bonnet or the boot (`CarExtAnimations.panelSlots`) */
+  get panelSlots(): readonly ExtExtraSwitchDef["slot"][] {
+    return this.animations.panelSlots;
   }
 
   /** Returns every per-rig cloned/upgraded material owned by the controller so skin slots preserve them in place */

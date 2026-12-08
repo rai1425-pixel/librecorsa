@@ -5,6 +5,7 @@ import { BMW_M4_GT3_SOUND, F1_2026_SOUND, type CarSoundSource } from "@/lib/sim/
 import { LC25_SOUND } from "@/lib/sim/f12025-car/Lc25Sim";
 import { AMG_GT3_SOUND } from "@/lib/sim/gt3/AmgGt3Sim";
 import { BMW_M6_GT3_SOUND } from "@/lib/sim/gt3/BmwM6Gt3Sim";
+import { LC_GT3_SOUND } from "@/lib/sim/gt3/LcGt3Sim";
 import { SUZUKI_LIANA_SOUND } from "@/lib/sim/road/SuzukiLianaSim";
 import { MTR_496R_SOUND } from "@/lib/sim/proto/Mtr496rSim";
 import { ZONDA_C12R_SOUND } from "@/lib/sim/proto/ZondaC12rSim";
@@ -24,6 +25,7 @@ import { F1_2007_SKINS, f12007BodyUrl } from "./f1-2007-skins";
 import { AMG_GT3_SKINS, BMW_M4_GT3_SKINS, BMW_M6_GT3_SKINS } from "./gt3-skins";
 import { LC_LMDH_SKINS } from "./lmdh-skins";
 import { LIANA_SKINS } from "./liana-skins";
+import { LC_GT3_SKINS } from "./lc-gt3-skins";
 import type { PortedSkin } from "@/lib/car-builder-2026";
 import { overtakingRulesForSeason, type OvertakingRules } from "@/lib/sim/overtaking-rules";
 import { carListed, HOSTED_CONTENT } from "@/lib/hosted-content";
@@ -48,6 +50,7 @@ export type BuiltInCarId =
   | "amg-gt3"
   | "bmw-m4-gt3"
   | "bmw-m6-gt3"
+  | "lc-gt3"
   | "mtr-496r"
   | "zonda-c12r"
   | "lc-lmdh"
@@ -130,7 +133,7 @@ export const CAR_QUALITY_META: Record<CarQuality, CarQualityMeta> = {
 };
 
 /** A physics note in game.physicsCheck (`physicsCheckNote`) */
-type PhysicsCheckKey = "amgGt3" | "lc26" | "lc25" | "f12026" | "lmdh" | "liana" | "modRelease" | "modReleaseTeams" | "kart";
+type PhysicsCheckKey = "amgGt3" | "lcGt3" | "lc26" | "lc25" | "f12026" | "lmdh" | "liana" | "modRelease" | "modReleaseTeams" | "kart";
 
 /**
  * How far each vehicle model has been checked, shown with a car's grade: its note in game.physicsCheck. Keyed by the
@@ -139,6 +142,7 @@ type PhysicsCheckKey = "amgGt3" | "lc26" | "lc25" | "f12026" | "lmdh" | "liana" 
  */
 const PHYSICS_CHECK_KEY: Record<VehicleModelId, PhysicsCheckKey> = {
   "amg-gt3": "amgGt3",
+  "lc-gt3": "lcGt3",
   "bmw-m6-gt3": "modRelease",
   lc26: "lc26",
   lc25: "lc25",
@@ -538,6 +542,29 @@ const BUILT_IN_CARS: readonly CarDefinition[] = [
     modelUrl: "/cars/bmw-m6-gt3/model/bmw-m6-gt3.glb",
     skins: BMW_M6_GT3_SKINS,
     sound: BMW_M6_GT3_SOUND,
+  },
+  {
+    id: "lc-gt3",
+    classId: "gt3",
+    title: "LC-GT3",
+    sub: "GT3 · 5.4 L V8 · front-engine, rear-wheel drive",
+    badge: "LC-GT3",
+    quality: "own",
+    // LibreCorsa's own design, body and sound made for the game (docs/cars/lc-gt3.md)
+    credit: {
+      title: "LC-GT3",
+      author: "LibreCorsa",
+      url: "https://github.com/librecorsa/librecorsa",
+      license: "AGPL-3.0",
+      licenseUrl: "https://github.com/librecorsa/librecorsa/blob/main/LICENSE",
+    },
+    physics: "lc-gt3",
+    year: 2026,
+    modelUrl: "/cars/lc-gt3/model/lc-gt3.glb",
+    skins: LC_GT3_SKINS,
+    sound: LC_GT3_SOUND,
+    // Until its body, sound and liveries are in: reached only by ?car=lc-gt3
+    preview: true,
   },
   {
     id: "mtr-496r",

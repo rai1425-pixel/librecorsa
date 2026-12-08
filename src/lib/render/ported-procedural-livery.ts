@@ -16,6 +16,11 @@ import {
   lmdhLiveryById,
 } from "@/lib/render/lmdh-livery-painter";
 import {
+  clearLcGt3LiveryCache,
+  getLcGt3LiveryAtlasTexture,
+  lcGt3LiveryById,
+} from "@/lib/render/lc-gt3-livery-painter";
+import {
   clearLianaLiveryCache,
   getLianaLiveryAtlasTexture,
   lianaLiveryById,
@@ -24,13 +29,13 @@ import type { LiveryFinish } from "@/types/f1";
 
 /**
  * Unified object-space tri-orthographic procedural bodywork shader for ported GLB cars that carry
- * procedural liveries (`amg-gt3`, `bmw-m4-gt3`, `lc-lmdh`, `liana`).
+ * procedural liveries (`amg-gt3`, `bmw-m4-gt3`, `lc-lmdh`, `liana`, `lc-gt3`).
  *
  * Uses one shared zero-recompile shader across all 4 cars and dispatches atlas texture + PBR finish
  * resolution by livery ID, while cleanly restoring every GLB material's original paint on `set(null)`.
  */
 
-export type ProceduralPortedCar = "amg-gt3" | "bmw-m4-gt3" | "lc-lmdh" | "liana";
+export type ProceduralPortedCar = "amg-gt3" | "bmw-m4-gt3" | "lc-lmdh" | "liana" | "lc-gt3";
 
 export interface ProceduralBodyProfile {
   car: ProceduralPortedCar;
@@ -91,6 +96,21 @@ export const PROCEDURAL_BODY_PROFILES: Readonly<Record<ProceduralPortedCar, Proc
     splitterMaxY: 0.0,
     splitterMinZ: 99.0,
   },
+  // The LC-GT3's paint (body_paint_primary, body_paint_accent) as built (scripts/cars/build_lc_gt3_v2.py): its wing,
+  // splitter and diffuser are carbon, so neither the wing nor the splitter rule applies; the bonnet starts at the
+  // windscreen's foot
+  "lc-gt3": {
+    car: "lc-gt3",
+    min: [-1.07, 0.08, -1.96],
+    max: [1.07, 1.23, 2.17],
+    wingRearZ: -99.0,
+    wingMinY: 99.0,
+    hoodStartZ: 0.55,
+    hoodMinY: 0.60,
+    splitterMaxY: 0.0,
+    splitterMinZ: 99.0,
+    flipBackfacing: true,
+  },
 };
 
 /** Maps each ported GLB's exterior paint material name(s) to its procedural projection profile */
@@ -101,6 +121,8 @@ export const PROCEDURAL_PROFILE_BY_MATERIAL: Readonly<Record<string, ProceduralB
   paint_accent: PROCEDURAL_BODY_PROFILES["lc-lmdh"],
   paint_secondary: PROCEDURAL_BODY_PROFILES["lc-lmdh"],
   liana_body_paint: PROCEDURAL_BODY_PROFILES.liana,
+  body_paint_primary: PROCEDURAL_BODY_PROFILES["lc-gt3"],
+  body_paint_accent: PROCEDURAL_BODY_PROFILES["lc-gt3"],
 };
 
 /**
@@ -132,6 +154,11 @@ function resolveProceduralAtlas(id: string): ResolvedProceduralAtlas | null {
   if (lmdh) {
     const atlas = getLmdhLiveryAtlasTexture(id);
     return atlas ? { atlas, finish: lmdh.finish, carbonExposure: lmdh.carbonExposure } : null;
+  }
+  const lcGt3 = lcGt3LiveryById(id);
+  if (lcGt3) {
+    const atlas = getLcGt3LiveryAtlasTexture(id);
+    return atlas ? { atlas, finish: lcGt3.finish, carbonExposure: lcGt3.carbonExposure } : null;
   }
   const liana = lianaLiveryById(id);
   if (liana) {
@@ -264,6 +291,7 @@ export function clearPortedImageAtlasCache(): void {
 export function clearAllProceduralLiveryCaches(): void {
   clearGt3LiveryCache();
   clearLmdhLiveryCache();
+  clearLcGt3LiveryCache();
   clearLianaLiveryCache();
   clearPortedImageAtlasCache();
 }

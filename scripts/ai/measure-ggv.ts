@@ -3,7 +3,7 @@
  * (a g-g-v table), on the flat test pad with the aids the AI drives with.
  *
  *   npx tsx scripts/ai/measure-ggv.ts [--car f12026-car|amg-gt3|lc26|liana|mtr-496r|zonda-c12r|lc-lmdh|nissan-r33-jgtc|
- *     nissan-r32-jtcc|bmw-m1-procar|vw-scirocco-gtx|chaparral-2d|chaparral-2d-67|porsche-934-rsr|bmw-m6-gt3|
+ *     nissan-r32-jtcc|bmw-m1-procar|vw-scirocco-gtx|chaparral-2d|chaparral-2d-67|porsche-934-rsr|bmw-m6-gt3|lc-gt3|
  *     f1-2007|ka100|all] [--out public/ai/ggv.json]
  *
  * Cornering: an ISO 4138-style slow steer ramp at each held speed, the best 1 s mean lateral g (scripts/lib/handling-
@@ -14,6 +14,7 @@
 import { writeFileSync } from 'node:fs';
 import { F12026CarSim } from '../../src/lib/sim/f12026-car/F12026CarSim';
 import { createAmgGt3Sim } from '../../src/lib/sim/gt3/AmgGt3Sim';
+import { createLcGt3Sim } from '../../src/lib/sim/gt3/LcGt3Sim';
 import { createSuzukiLianaSim } from '../../src/lib/sim/road/SuzukiLianaSim';
 import { createMtr496rSim } from '../../src/lib/sim/proto/Mtr496rSim';
 import { createZondaC12rSim } from '../../src/lib/sim/proto/ZondaC12rSim';
@@ -36,6 +37,7 @@ import { steadyRamp } from '../lib/handling-tests';
 type CarId =
   | 'f12026-car'
   | 'amg-gt3'
+  | 'lc-gt3'
   | 'lc26'
   | 'lc25'
   | 'liana'
@@ -65,6 +67,7 @@ const DT = 1 / 240;
 const makers: Record<CarId, () => SimulatorCar> = {
   'f12026-car': () => new F12026CarSim(pad),
   'amg-gt3': () => createAmgGt3Sim(pad),
+  'lc-gt3': () => createLcGt3Sim(pad),
   // The LC26 as it ships: on the rigid-body engine (`lc26-engine.ts`)
   lc26: () => createLc26Sim(pad),
   lc25: () => createLc25Sim(pad),

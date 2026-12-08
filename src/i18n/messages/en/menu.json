@@ -1307,6 +1307,8 @@
     "gotIt": "Got it"
   },
   "showroom": {
+    "openPanels": "Open doors",
+    "closePanels": "Close doors",
     "back": "Back",
     "done": "Done",
     "actions": "Showroom actions",

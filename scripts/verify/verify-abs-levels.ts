@@ -57,8 +57,8 @@ check("Twelve shares, each level asking for less slip", ABS_LEVEL_PEAK_SHARE.len
 check("ABS 1 lets the wheel past its peak; ABS 3 is the AMG's map 3 at the front", ABS_LEVEL_PEAK_SHARE[0] > 1.4 && ABS_LEVEL_PEAK_SHARE[2] === ENDURANCE_ABS_MAPS[2][0]);
 
 console.log("\n== Each car's conversion, autopilot and presets");
-/** A car's own ABS, which Pro keeps (the real car has it fitted) */
-const OWN_ABS: Partial<Record<VehicleModelId, number>> = { "amg-gt3": 3, "bmw-m6-gt3": 3, "nissan-r33-jgtc": 2, liana: 10 };
+/** A car's own ABS, which Pro keeps (the real car has it fitted; the LC-GT3 is built with the GT3 platform's) */
+const OWN_ABS: Partial<Record<VehicleModelId, number>> = { "amg-gt3": 3, "bmw-m6-gt3": 3, "lc-gt3": 3, "nissan-r33-jgtc": 2, liana: 10 };
 /** Where a car's own ABS works earlier than the presets', or 0 where the car has none on any preset (the KA100) */
 const OWN_ABS_EARLIER: Partial<Record<VehicleModelId, number>> = { liana: 12, ka100: 0 };
 for (const id of VEHICLE_MODEL_IDS) {

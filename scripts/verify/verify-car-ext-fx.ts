@@ -9,7 +9,7 @@
  *   npx tsx scripts/verify/verify-car-ext-fx.ts
  */
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as THREE from "three";
@@ -19,8 +19,17 @@ import {
   CarExtFxController,
   collectExtFxPreservedMaterials,
   collectExtFxPreservedNodes,
+  extraSlotsInUse,
   parseCarExtFx,
 } from "../../src/lib/render/car-ext-fx";
+import {
+  PANEL_OPEN_MAX_KMH,
+  PANEL_SHUT_KMH,
+  panelsOpen,
+  pressExtraSwitch,
+  setPanels,
+  shutPanelsWhenMoving,
+} from "../../src/lib/input/extra-switches";
 import { extNodeNameKeys, sanitizeExtNodeName } from "../../src/lib/render/car-ext-signals";
 import { mergeStaticMeshesByMaterial } from "../../src/lib/render/merge-static-meshes";
 import { CarHeadlights } from "../../src/lib/render/car-headlights";
@@ -792,6 +801,7 @@ function testExtendedPhysics(): void {
 }
 
 testRuntimeController();
+testExtraSwitchControls();
 testPythonExporter();
 testExtendedPhysics();
 testAuditRegressions();
@@ -1161,4 +1171,93 @@ print(json.dumps({
       rmSync(tmp, { recursive: true, force: true });
     }
   }
+}
+
+/** A rig of bare nodes named as `extFx`'s procedural animations target, with a controller over it */
+function panelRig(extFx: CarExtFx): { ctrl: CarExtFxController; nodes: Record<string, THREE.Object3D> } {
+  const rigRoot = new THREE.Group();
+  const bodyGroup = new THREE.Group();
+  const body = new THREE.Group();
+  body.name = "BODY";
+  bodyGroup.add(body);
+  rigRoot.add(bodyGroup);
+  const nodes: Record<string, THREE.Object3D> = {};
+  for (const a of extFx.animations ?? []) {
+    const name = a.procedural?.node;
+    if (!name || nodes[name]) continue;
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.2), new THREE.MeshStandardMaterial());
+    m.name = name;
+    body.add(m);
+    nodes[name] = m;
+  }
+  const ctrl = new CarExtFxController(rigRoot, bodyGroup, [], extFx, { opponent: false, bodyOffset: new THREE.Vector3() });
+  return { ctrl, nodes };
+}
+
+/** The CAR node's extension effects in a built GLB (null: none) */
+function glbExtFx(path: string): CarExtFx | null {
+  const buf = readFileSync(path);
+  if (buf.readUInt32LE(0) !== 0x46546c67) return null;
+  const len = buf.readUInt32LE(12);
+  const gltf = JSON.parse(buf.subarray(20, 20 + len).toString("utf8")) as { nodes?: { name?: string; extras?: { extFx?: unknown } }[] };
+  const car = gltf.nodes?.find((n) => n.name === "CAR");
+  return car?.extras?.extFx ? parseCarExtFx(car.extras.extFx) : null;
+}
+
+function testExtraSwitchControls(): void {
+  console.log("\n== 5. Extra switch A / B controls (src/lib/input/extra-switches.ts)");
+  // Lamps on the switches, no door: they work at any speed and a moving car leaves them be
+  {
+    const { rigRoot, bodyGroup, clips } = buildTestScene();
+    const ctrl = new CarExtFxController(rigRoot, bodyGroup, clips, makeRichExtFx(), { opponent: false, bodyOffset: new THREE.Vector3() });
+    check("lamp car: switches a and b in use, no panel", ctrl.extraSlots.join() === "a,b" && ctrl.panelSlots.length === 0, `${ctrl.extraSlots} / ${ctrl.panelSlots}`);
+    const before = ctrl.extraSwitchOn("a");
+    check("lamp car: a lamp switch works at 180 km/h", pressExtraSwitch(ctrl, "a", 180) === !before && ctrl.extraSwitchOn("a") === !before);
+    check("lamp car: a moving car leaves its lamps be", !shutPanelsWhenMoving(ctrl, 200) && ctrl.extraSwitchOn("a") === !before);
+    check("lamp car: a switch it has nothing on does nothing", pressExtraSwitch(ctrl, "c", 0) === null && !ctrl.extraSwitchOn("c"));
+  }
+  // Doors on A, the bonnet on B (the LC-GT3's layout), fog lamps on C
+  {
+    const extFx: CarExtFx = {
+      version: 1,
+      animations: [
+        { id: "door_left", kind: "door", source: "open_door", durationS: 0.9, procedural: { node: "DOOR_L", axis: [0, 1, 0], angleDeg: 62 } },
+        { id: "door_right", kind: "door", source: "open_door", durationS: 0.9, procedural: { node: "DOOR_R", axis: [0, 1, 0], angleDeg: -62 } },
+        { id: "bonnet", kind: "hood", source: "extra_b", durationS: 1.1, procedural: { node: "BONNET", axis: [1, 0, 0], angleDeg: 48 } },
+      ],
+      extraSwitches: [
+        { slot: "a", name: "Doors", defaultOn: false },
+        { slot: "b", name: "Bonnet", defaultOn: false },
+        { slot: "c", name: "Fog Lamps", defaultOn: false },
+      ],
+    };
+    check("extraSlotsInUse reads the declared switches and the signals", extraSlotsInUse(extFx).join() === "a,b,c", extraSlotsInUse(extFx).join());
+    const { ctrl, nodes } = panelRig(extFx);
+    check("panel car: doors (a) and bonnet (b) are panels, fog lamps (c) not", ctrl.panelSlots.join() === "a,b" && ctrl.extraSlots.join() === "a,b,c", `${ctrl.panelSlots} / ${ctrl.extraSlots}`);
+    check(`panel car: doors stay shut above ${PANEL_OPEN_MAX_KMH} km/h`, pressExtraSwitch(ctrl, "a", PANEL_OPEN_MAX_KMH + 2) === null && !panelsOpen(ctrl));
+    check("panel car: doors open at rest", pressExtraSwitch(ctrl, "a", 0.5) === true && ctrl.extraSwitchOn("a"));
+    check("panel car: the bonnet opens at rest, reversing creep too", pressExtraSwitch(ctrl, "b", -1) === true && ctrl.extraSwitchOn("b"));
+    pressExtraSwitch(ctrl, "c", 0);
+    const t = makeTelemetry({ speedKmh: 0, speedMs: 0 });
+    for (let i = 0; i < 120; i++) ctrl.update(t, 1 / 60);
+    const turned = (n: string) => 2 * Math.acos(Math.min(1, Math.abs(nodes[n].quaternion.w))) * (180 / Math.PI);
+    check("panel car: the doors and bonnet swing open over 2 s", turned("DOOR_L") > 55 && turned("DOOR_R") > 55 && turned("BONNET") > 40, `${turned("DOOR_L").toFixed(1)} ${turned("DOOR_R").toFixed(1)} ${turned("BONNET").toFixed(1)}`);
+    check(`panel car: open panels stay open up to ${PANEL_SHUT_KMH} km/h`, !shutPanelsWhenMoving(ctrl, PANEL_SHUT_KMH - 1) && panelsOpen(ctrl));
+    check("panel car: moving off shuts every panel and leaves the fog lamps on", shutPanelsWhenMoving(ctrl, PANEL_SHUT_KMH + 4) && !panelsOpen(ctrl) && ctrl.extraSwitchOn("c"));
+    check("panel car: a panel shuts by its control at any speed", (setPanels(ctrl, true), pressExtraSwitch(ctrl, "a", 120) === false) && !ctrl.extraSwitchOn("a") && ctrl.extraSwitchOn("b"));
+    check("panel car: setPanels(false) shuts the rest, reporting it moved", setPanels(ctrl, false) && !setPanels(ctrl, false) && !panelsOpen(ctrl) && ctrl.extraSwitchOn("c"));
+    for (let i = 0; i < 120; i++) ctrl.update(t, 1 / 60);
+    check("panel car: shut again after 2 s", turned("DOOR_L") < 2 && turned("BONNET") < 2, `${turned("DOOR_L").toFixed(1)} ${turned("BONNET").toFixed(1)}`);
+  }
+  // The LC-GT3's own model, where it is built locally (git-ignored; the build writes it, hosted copies are sealed)
+  const glb = process.env.LC_GT3_GLB ?? join(process.cwd(), "public/cars/lc-gt3/model/lc-gt3.glb");
+  if (!existsSync(glb)) {
+    console.log(`  SKIP  LC-GT3 GLB not at ${glb} (LC_GT3_GLB=<built glb>)`);
+    return;
+  }
+  const extFx = glbExtFx(glb);
+  check("LC-GT3 GLB carries CAR.extras.extFx", extFx !== null);
+  if (!extFx) return;
+  const { ctrl } = panelRig(extFx);
+  check("LC-GT3: doors on A and bonnet on B are its panels", ctrl.panelSlots.join() === "a,b" && ctrl.extraSlots.join() === "a,b", `${ctrl.panelSlots} / ${ctrl.extraSlots}`);
 }

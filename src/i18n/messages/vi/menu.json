@@ -1307,6 +1307,8 @@
     "gotIt": "Đã hiểu"
   },
   "showroom": {
+    "openPanels": "Mở cửa xe",
+    "closePanels": "Đóng cửa xe",
     "back": "Quay lại",
     "done": "Xong",
     "actions": "Thao tác showroom",

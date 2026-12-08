@@ -1,0 +1,42 @@
+{
+ "front": {
+  "pos": [
+   4.6771,
+   -6.9356,
+   0.8636
+  ],
+  "ypr": [
+   125.572,
+   -1.387,
+   0.0
+  ],
+  "lens": 61.346
+ },
+ "rear": {
+  "pos": [
+   -4.2995,
+   6.649,
+   1.3563
+  ],
+  "ypr": [
+   -54.722,
+   -5.949,
+   0.0
+  ],
+  "lens": 59.697
+ },
+ "front_ring": {
+  "pos": [
+   3.2414,
+   -4.5299,
+   0.8276
+  ],
+  "ypr": [
+   128.967,
+   -3.12,
+   0.0
+  ],
+  "lens": 39.496
+ },
+ "note": "Concept 03's views: front = docs/cars/lc-gt3/concepts/03-front.png (the slit-headlight face the build matches), rear = 03-rear.png, front_ring = 03-front-ring.png (the earlier grille-ring face, kept for reference). Cameras solved from the near wheels' hub centres, tyre tops and bottoms (and, for front, the tyres' rear edges) on the 2.70 m wheelbase; yaw about z from +x, pitch, roll in degrees; 36 mm sensor width, 1376 x 768"
+}

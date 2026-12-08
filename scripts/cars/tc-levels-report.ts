@@ -34,6 +34,7 @@ import { wetnessFromWater } from "../../src/lib/sim/wet-tyres";
 import { createLc26Sim } from "../../src/lib/sim/f12026-car/Lc26Sim";
 import { createLc25Sim } from "../../src/lib/sim/f12025-car/Lc25Sim";
 import { createAmgGt3Sim } from "../../src/lib/sim/gt3/AmgGt3Sim";
+import { createLcGt3Sim } from "../../src/lib/sim/gt3/LcGt3Sim";
 import { createSuzukiLianaSim } from "../../src/lib/sim/road/SuzukiLianaSim";
 import { createMtr496rSim } from "../../src/lib/sim/proto/Mtr496rSim";
 import { createZondaC12rSim } from "../../src/lib/sim/proto/ZondaC12rSim";
@@ -54,6 +55,7 @@ const flat = createFlatTestTrack(30_000, 3000);
 /** Every car with traction control, on a track (and its collider, for a lap) */
 export const TC_CARS: Record<VehicleModelId, (t: BuiltTrackData, root?: THREE.Object3D) => F12026CarSim> = {
   "amg-gt3": (t, r) => createAmgGt3Sim(t, r),
+  "lc-gt3": (t, r) => createLcGt3Sim(t, r),
   "bmw-m6-gt3": (t, r) => createBmwM6Gt3Sim(t, r),
   "lc-lmdh": (t, r) => createLcLmdhSim(t, r),
   "mtr-496r": (t, r) => createMtr496rSim(t, r),

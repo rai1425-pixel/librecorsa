@@ -1,0 +1,104 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 54495d1..cba7f73 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -82,3 +82,9 @@ target_compile_definitions(engine_audio_piranha PRIVATE NOMINMAX _CRT_SECURE_NO_
+ 
+ set_target_properties(EngineAudioGenerator PROPERTIES
+     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/bin")
++
++# Local: drive recorder (not upstream)
++add_executable(DriveRecorder src/drive_recorder.cpp src/wav_io.cpp src/wav_io.h)
++target_link_libraries(DriveRecorder PRIVATE engine_audio_script)
++target_compile_definitions(DriveRecorder PRIVATE NOMINMAX _CRT_SECURE_NO_WARNINGS)
++set_target_properties(DriveRecorder PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/bin")
+\ No newline at end of file
+diff --git a/engine-banks.json b/engine-banks.json
+index 2904623..61b40c9 100644
+--- a/engine-banks.json
++++ b/engine-banks.json
+@@ -4,13 +4,22 @@
+   "rpmPoints": 7,
+   "loads": [0.0, 0.45, 1.0],
+   "stabilizeSeconds": 0.75,
+-  "captureSeconds": 2.2,
++  "captureSeconds": 4.0,
+   "startup": {
+     "crankSeconds": 0.55,
+     "catchSeconds": 1.45,
+     "settleSeconds": 4.5
+   },
+   "engines": [
++    {
++      "moduleId": "lc-gt3",
++      "displayName": "LC-GT3 5.4 V8",
++      "preset": "Presets/lc_gt3_v8.mr",
++      "entry": "lc_gt3_v8",
++      "fallbackIdleRpm": 1900,
++      "idleRpm": 1900,
++      "rpms": [1900, 3000, 4000, 5000, 6000, 7000, 8000]
++    },
+     {
+       "moduleId": "engine_l1",
+       "displayName": "Compact L1 MK1 Diesel",
+diff --git a/src/engine_generator.cpp b/src/engine_generator.cpp
+index 05a8b9e..9dd1d41 100644
+--- a/src/engine_generator.cpp
++++ b/src/engine_generator.cpp
+@@ -108,6 +108,10 @@ public:
+         audio.dF_F_mix = static_cast<float>(engine->getInitialHighFrequencyGain());
+         audio.levelerMaxGain = 1.0f;
+         audio.levelerMinGain = 1.0f;
++        if (const char *env = std::getenv("ENGINE_AUDIO_SYNTH_VOLUME")) {
++            const double value = std::atof(env);
++            if (value > 0.0) audio.volume = static_cast<float>(value);
++        }
+         m_simulator.synthesizer().setAudioParameters(audio);
+ 
+         for (int i = 0; i < engine->getExhaustSystemCount(); ++i) {
+@@ -407,7 +411,9 @@ int runGenerator(const GeneratorOptions &sourceOptions) {
+         : options.explicitRpms;
+     std::sort(rpms.begin(), rpms.end());
+     rpms.erase(std::unique(rpms.begin(), rpms.end()), rpms.end());
+-    for (int &rpm : rpms) rpm = std::clamp(rpm, idleRpm, static_cast<int>(redline * 0.96));
++    // An explicit list may reach the redline itself; the generated grid stays a little under it.
++    const int rpmCeiling = options.explicitRpms.empty() ? static_cast<int>(redline * 0.96) : redline;
++    for (int &rpm : rpms) rpm = std::clamp(rpm, idleRpm, rpmCeiling);
+ 
+     std::vector<GeneratedState> states;
+     for (const int rpm : rpms) {
+diff --git a/src/loop_builder.cpp b/src/loop_builder.cpp
+index e235a55..1bff130 100644
+--- a/src/loop_builder.cpp
++++ b/src/loop_builder.cpp
+@@ -2,11 +2,16 @@
+ // SPDX-License-Identifier: MIT
+ 
+ #include "loop_builder.h"
++#include <cstdlib>
+ 
+ #include <algorithm>
++#include <cstdlib>
+ #include <cmath>
++#include <cstdlib>
+ #include <limits>
++#include <cstdlib>
+ #include <stdexcept>
++#include <cstdlib>
+ 
+ namespace {
+ 
+@@ -77,7 +82,12 @@ SeamlessLoop buildSeamlessLoop(
+     }
+ 
+     const double cycleSeconds = 120.0 / rpm;
+-    const int cycleCount = std::max(1, static_cast<int>(std::lround(0.9 / cycleSeconds)));
++    double targetSeconds = 0.9;
++    if (const char* env = std::getenv("ENGINE_AUDIO_LOOP_SECONDS")) {
++        const double value = std::atof(env);
++        if (value > 0.1) targetSeconds = value;
++    }
++    const int cycleCount = std::max(1, static_cast<int>(std::lround(targetSeconds / cycleSeconds)));
+     const int baseLength = static_cast<int>(std::lround(
+         cycleCount * cycleSeconds * sampleRate));
+     const int window = std::max(48, sampleRate / 500);

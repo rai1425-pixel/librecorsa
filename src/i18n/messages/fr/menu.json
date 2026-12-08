@@ -1307,6 +1307,8 @@
     "gotIt": "Compris"
   },
   "showroom": {
+    "openPanels": "Ouvrir les portes",
+    "closePanels": "Fermer les portes",
     "back": "Retour",
     "done": "Terminé",
     "actions": "Actions du showroom",

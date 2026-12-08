@@ -23,6 +23,12 @@ const EXTRA_SLOT_MAP: Partial<Record<ExtSignalSource, ExtExtraSwitchDef["slot"]>
   extra_h: "h",
 };
 
+/** The extra switch a signal reads, if any: `extra_a` .. `extra_h`, and `open_door` (switch A) */
+export function extraSlotOfSource(source: ExtSignalSource | undefined): ExtExtraSwitchDef["slot"] | null {
+  if (!source) return null;
+  return source === "open_door" ? "a" : (EXTRA_SLOT_MAP[source] ?? null);
+}
+
 function clamp01(v: number): number {
   return v <= 0 ? 0 : v >= 1 ? 1 : v;
 }

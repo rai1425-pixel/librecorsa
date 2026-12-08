@@ -652,6 +652,71 @@ function evoSurface(root: THREE.Object3D): Surface | null {
   };
 }
 
+/** The LC-GT3's dash screen: a 4:3 quad in the binnacle beside the wheel (scripts/cars/lc_gt3_v2/lc_gt3_cockpit.py) */
+export const LC_GT3_DASH_SCREEN_MATERIAL = "dash_lcd_page";
+
+/**
+ * UVs in a flat screen's own plane, for a screen turned and tilted towards the driver (a projection on the model's
+ * axes would shear its page): u from the driver's left to right along the screen's level edge, v up it
+ */
+function facingScreenUvs(src: THREE.BufferGeometry): THREE.BufferGeometry | null {
+  const pos = src.getAttribute("position") as THREE.BufferAttribute | undefined;
+  if (!pos || pos.count < 3) return null;
+  const index = src.index;
+  const a = new THREE.Vector3().fromBufferAttribute(pos, index ? index.getX(0) : 0);
+  const b = new THREE.Vector3().fromBufferAttribute(pos, index ? index.getX(1) : 1);
+  const c = new THREE.Vector3().fromBufferAttribute(pos, index ? index.getX(2) : 2);
+  const n = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a)).normalize();
+  // The driver sits behind the screen: it faces the tail (the model's -Z)
+  if (n.z > 0) n.negate();
+  const right = new THREE.Vector3(0, 1, 0).cross(n);
+  if (right.lengthSq() < 1e-8) return null;
+  right.normalize();
+  const up = new THREE.Vector3().crossVectors(n, right).normalize();
+  const p = new THREE.Vector3();
+  let uMin = Infinity, uMax = -Infinity, vMin = Infinity, vMax = -Infinity;
+  for (let i = 0; i < pos.count; i++) {
+    p.fromBufferAttribute(pos, i);
+    const u = p.dot(right);
+    const v = p.dot(up);
+    uMin = Math.min(uMin, u);
+    uMax = Math.max(uMax, u);
+    vMin = Math.min(vMin, v);
+    vMax = Math.max(vMax, v);
+  }
+  if (!(uMax > uMin) || !(vMax > vMin)) return null;
+  const uv = new Float32Array(pos.count * 2);
+  for (let i = 0; i < pos.count; i++) {
+    p.fromBufferAttribute(pos, i);
+    uv[i * 2] = (p.dot(right) - uMin) / (uMax - uMin);
+    uv[i * 2 + 1] = (p.dot(up) - vMin) / (vMax - vMin);
+  }
+  const geometry = src.clone();
+  geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+  return geometry;
+}
+
+function lcGt3Surface(root: THREE.Object3D): Surface | null {
+  const mesh = findMesh(root, LC_GT3_DASH_SCREEN_MATERIAL);
+  const base = mesh?.material as THREE.MeshStandardMaterial | undefined;
+  if (!mesh || !base?.isMeshStandardMaterial) return null;
+  const geometry = facingScreenUvs(mesh.geometry);
+  if (!geometry) return null;
+  const originalGeometry = mesh.geometry;
+  return {
+    geometry,
+    base,
+    attach: (material) => {
+      mesh.geometry = geometry;
+      mesh.material = material;
+    },
+    detach: () => {
+      mesh.geometry = originalGeometry;
+      mesh.material = base;
+    },
+  };
+}
+
 /**
  * The LC-LMDH steering-wheel LCD surface (`light_004` under `STEER`): planar UVs facing the driver so the 1.54:1
  * Bosch/Cosworth prototype page fills the full glass without grey tint or letterboxing.
@@ -979,9 +1044,10 @@ export class Gt3DashDisplay {
 
   /** `revRange`: where the shift lights start and the shift point (rpm), `revRangeFor` the car's vehicle model */
   constructor(root: THREE.Object3D, revRange: readonly [number, number]) {
-    const evo = evoSurface(root);
-    this.screen = evo
-      ? LiveScreen.create(evo, DDU_PAGE, revRange)
+    // The Evo's screen and the LC-GT3's run the DDU page (both 4:3); the BMW's photo patch its own
+    const ddu = evoSurface(root) ?? lcGt3Surface(root);
+    this.screen = ddu
+      ? LiveScreen.create(ddu, DDU_PAGE, revRange)
       : LiveScreen.create(bmwSurface(root), BMW_PAGE, revRange);
     this.lights = ShiftLights.from(root, revRange);
     this.found = this.screen !== null || this.lights !== null;

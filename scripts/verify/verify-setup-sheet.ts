@@ -234,6 +234,7 @@ console.log("Fuel load");
     lc25: 35,
     "f12026-car": 35,
     "amg-gt3": 30,
+    "lc-gt3": 30,
     "bmw-m6-gt3": 22,
     liana: 22,
     "mtr-496r": 22,

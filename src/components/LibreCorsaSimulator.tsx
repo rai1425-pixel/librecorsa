@@ -349,6 +349,7 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
     replay: replayUi,
     steerLockDeg,
     carCockpitFovDeg: carCockpitFov,
+    carPanels,
     virtualMirror: virtualMirrorOn,
     weather: weatherHud,
     assetsReady,
@@ -2175,6 +2176,7 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
   // The showroom films the car on the title screen (render/showroom-camera.ts)
   const handleShowroomCamera = useCallback((state: ShowroomState | null) => sessionRef.current?.setShowroom(state), []);
   const handleShowroomNudge = useCallback((yaw: number, pitch: number, zoom: number) => sessionRef.current?.nudgeShowroom(yaw, pitch, zoom), []);
+  const handleShowroomPanels = useCallback((open: boolean) => sessionRef.current?.setCarPanels(open), []);
 
   /**
    * The loading screen going on by itself, loaded (no key to press): the sound starts at once where the page has had a
@@ -3910,6 +3912,8 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
           onCycleCamera={cycleCamera}
           onShowroomCamera={handleShowroomCamera}
           onShowroomNudge={handleShowroomNudge}
+          showroomPanels={carPanels}
+          onShowroomPanels={handleShowroomPanels}
           initialRoomCode={inviteRoom ?? ""}
           // The scheduled race's car rule: its lobby is not passed as a room's, but its car browser refuses the same cars
           carRule={inScheduledRace ? (lobby?.settings ?? null) : null}

@@ -1307,6 +1307,8 @@
     "gotIt": "Mengerti"
   },
   "showroom": {
+    "openPanels": "Buka pintu",
+    "closePanels": "Tutup pintu",
     "back": "Kembali",
     "done": "Selesai",
     "actions": "Aksi showroom",
