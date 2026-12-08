@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { connectedPads, hasHatSwitch, isLogitechHidppPad, padHatDirections, type PadLike } from "@/lib/input/device-input";
+import { connectedPads, hasHatSwitch, isLogitechHidppPad, padHatDirections, type PadLike } from "@/lib/input/menu-gamepad";
 import { isMenuNavSuspended, padKey } from "./useMenuNav";
 import { notePadInput } from "./input-mode";
 

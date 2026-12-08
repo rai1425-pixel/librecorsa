@@ -19,50 +19,12 @@ import {
   readProfileEntries,
 } from "./profile-file";
 
-const STORAGE_KEY = "bugesera.driverKey";
-const KEY_PATTERN = /^[A-Za-z0-9_-]{32,128}$/;
+import { currentDriverKey, DRIVER_KEY_PATTERN as KEY_PATTERN, getOrCreateDriverKey, loadDriverKey, saveDriverKey } from "./driver-key-store";
+
+export { getOrCreateDriverKey, loadDriverKey };
+
 const FILE_TYPE = "librecorsa-driver-key";
 const MAX_FILE_BYTES = 4096;
-
-function base64Url(bytes: Uint8Array): string {
-  let s = "";
-  for (const b of bytes) s += String.fromCharCode(b);
-  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-
-/** The saved key, or null when there is none (or storage is blocked) */
-export function loadDriverKey(): string | null {
-  try {
-    const key = localStorage.getItem(STORAGE_KEY);
-    return key && KEY_PATTERN.test(key) ? key : null;
-  } catch {
-    return null;
-  }
-}
-
-function saveDriverKey(key: string): boolean {
-  try {
-    localStorage.setItem(STORAGE_KEY, key);
-    sessionKey = null;
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/** The saved key, or a new random one (32 bytes) saved for next time */
-export function getOrCreateDriverKey(): string {
-  const existing = loadDriverKey() ?? sessionKey;
-  if (existing) return existing;
-  const key = base64Url(crypto.getRandomValues(new Uint8Array(32)));
-  // Storage blocked: keep it for this session at least, or every upload would mint a new key and the player's own
-  // name would read as taken on the second one
-  if (!saveDriverKey(key)) sessionKey = key;
-  return key;
-}
-
-/** The key minted while storage is blocked; lost with the page */
-let sessionKey: string | null = null;
 
 function downloadJson(body: unknown, fileName: string): boolean {
   try {
@@ -82,7 +44,7 @@ function downloadJson(body: unknown, fileName: string): boolean {
 
 /** Downloads the key as librecorsa-driver-key.json; false when this browser has no key yet */
 export function exportDriverKeyFile(driverName: string, driverCode?: string): boolean {
-  const key = loadDriverKey() ?? sessionKey;
+  const key = currentDriverKey();
   if (!key) return false;
   const body = {
     type: FILE_TYPE,
@@ -100,7 +62,7 @@ export function exportDriverKeyFile(driverName: string, driverCode?: string): bo
  */
 export function exportProfileFile(driverName: string, driverCode?: string): boolean {
   try {
-    const body = profileFileBody(collectProfileEntries(localStorage), driverName, driverCode, loadDriverKey() ?? sessionKey);
+    const body = profileFileBody(collectProfileEntries(localStorage), driverName, driverCode, currentDriverKey());
     return downloadJson(body, "librecorsa-save.json");
   } catch {
     return false;

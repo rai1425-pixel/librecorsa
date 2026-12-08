@@ -207,6 +207,8 @@ export interface AudioSettings {
 // language provider reads without the rest of these settings
 export * from "./interface-settings";
 import { DEFAULT_INTERFACE_SETTINGS, parseInterface, SETTINGS_STORAGE_KEY, type InterfaceSettings } from "./interface-settings";
+export { DEFAULT_CUSTOM_LIVERY, parseCustomLivery } from "./livery-storage";
+import { DEFAULT_CUSTOM_LIVERY, parseCustomLivery } from "./livery-storage";
 
 export type LibraryKind = "cars" | "circuits";
 
@@ -870,7 +872,7 @@ export const DEFAULT_PLAYER_SETTINGS: PlayerSettings = {
   mouseSteerTravel: MOUSE_STEER_TRAVEL_DEFAULT,
   mousePedals: DEFAULT_MOUSE_PEDALS,
   liveryId: null,
-  customLivery: { primary: "#00c8ff", secondary: "#12151e", accent: "#ff3355" },
+  customLivery: DEFAULT_CUSTOM_LIVERY,
   camera: null,
   cockpitFovDeg: null,
   cameraNudges: {},
@@ -1219,19 +1221,6 @@ function parseCameraFeel(v: unknown): CameraFeelSettings {
     radialBlur: num(v.radialBlur, 0, 1, d.radialBlur),
     shake: num(v.shake, 0, 1, d.shake),
     outside: bool(v.outside, d.outside),
-  };
-}
-
-const LIVERY_HEX_RE = /^#[0-9a-fA-F]{6}$/;
-
-function parseCustomLivery(v: unknown): CustomLiveryColors {
-  const d = DEFAULT_PLAYER_SETTINGS.customLivery;
-  if (!isObj(v)) return { ...d };
-  const hex = (raw: unknown, fb: string) => (isStr(raw) && LIVERY_HEX_RE.test(raw) ? raw.toLowerCase() : fb);
-  return {
-    primary: hex(v.primary, d.primary),
-    secondary: hex(v.secondary, d.secondary),
-    accent: hex(v.accent, d.accent),
   };
 }
 

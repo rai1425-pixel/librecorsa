@@ -1,6 +1,21 @@
 import { onlineUrl } from "@/lib/net/online-config";
-import { loadPlayerSettings } from "@/lib/settings/player-settings";
+import { SETTINGS_STORAGE_KEY } from "@/lib/settings/interface-settings";
 import type { SupportPlacement, SupportPressKind } from "@/lib/support-placements";
+
+/** Reads `profile.anonymousUsage` from saved settings (defaults to true, matching player-settings.ts) */
+function anonymousUsageAllowed(): boolean {
+  try {
+    const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
+    if (!raw) return true;
+    const json: unknown = JSON.parse(raw);
+    if (!json || typeof json !== "object" || Array.isArray(json)) return true;
+    const profile = (json as { profile?: unknown }).profile;
+    if (!profile || typeof profile !== "object" || Array.isArray(profile)) return true;
+    return (profile as { anonymousUsage?: unknown }).anonymousUsage !== false;
+  } catch {
+    return true;
+  }
+}
 
 /**
  * Counts one press of a Donate, Support monthly or support page link (POST /api/support/press, support.ts): the place
@@ -10,7 +25,7 @@ import type { SupportPlacement, SupportPressKind } from "@/lib/support-placement
  */
 export function countSupportPress(placement: SupportPlacement, kind: SupportPressKind): void {
   try {
-    if (!loadPlayerSettings().profile.anonymousUsage) return;
+    if (!anonymousUsageAllowed()) return;
     const url = onlineUrl("/support/press");
     if (!url) return;
     // Plain text: no preflight, and a beacon may carry it to the API's own address

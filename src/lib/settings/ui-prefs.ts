@@ -8,7 +8,7 @@ import {
   type ColorPalette,
   type InterfaceSettings,
   type UnitSettings,
-} from "./player-settings";
+} from "./interface-settings";
 
 // The game code's own words (lib/text.ts) read the language the runtime holds from here on
 bindText(t, currentLocale);

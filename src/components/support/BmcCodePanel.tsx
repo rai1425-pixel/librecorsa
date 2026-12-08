@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/icons";
 import { Toggle } from "@/components/ui/Toggle";
 import { bmcPopupOpen, subscribeBmcPopup } from "@/lib/bmc";
-import { getOrCreateDriverKey } from "@/lib/net/driver-key";
+import { getOrCreateDriverKey } from "@/lib/net/driver-key-store";
 import { fetchSupporterCode, setSupporterCredit, type SupporterCode } from "@/lib/support-goal";
 import { countSupportPress } from "@/lib/support-press";
 import { useStoreBuild } from "@/lib/use-store-build";

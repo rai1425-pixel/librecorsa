@@ -1,6 +1,6 @@
 import { withBasePath } from "@/lib/base-path";
 import { careerHref, driveHref } from "@/lib/home/drive-link";
-import { loadPlayerSettings, savePlayerSettings } from "@/lib/settings/player-settings";
+import { readStoredLivery, writeStoredLiveryId } from "@/lib/settings/livery-storage";
 import type { CustomLiveryColors } from "@/types/f1";
 
 /**
@@ -60,15 +60,7 @@ export interface StoredPicks {
 /** The circuit, car and liveries the game would open on: the player's last picks, when there are any */
 export const storedPicks = (): StoredPicks => {
   const carId = read(CAR_KEY);
-  let f1LiveryId: string | null = null;
-  let customLivery: CustomLiveryColors | null = null;
-  try {
-    const settings = loadPlayerSettings();
-    f1LiveryId = settings.liveryId;
-    customLivery = settings.customLivery;
-  } catch {
-    // Storage unavailable: defaults apply
-  }
+  const { liveryId: f1LiveryId, customLivery } = readStoredLivery();
   return {
     trackId: read(TRACK_KEY),
     carId: carId === "vf26" ? "lc26" : carId, // keep-old-id: a pick saved before the rename
@@ -80,13 +72,7 @@ export const storedPicks = (): StoredPicks => {
 
 /** Persists the chosen F1 procedural livery in player settings so /play opens wearing it */
 export const rememberF1Livery = (liveryId: string): void => {
-  try {
-    const settings = loadPlayerSettings();
-    if (settings.liveryId === liveryId) return;
-    savePlayerSettings({ ...settings, liveryId });
-  } catch {
-    // Storage unavailable
-  }
+  writeStoredLiveryId(liveryId);
 };
 
 /** Persists a ported car's chosen skin in `librecorsa.carSkins` so /play opens wearing it */

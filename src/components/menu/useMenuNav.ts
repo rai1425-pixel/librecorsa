@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { connectedPads, type PadLike } from "@/lib/input/device-input";
+import { connectedPads, type PadLike } from "@/lib/input/menu-gamepad";
 
 /**
  * Shared menu-input plumbing: the rebinding suspend switch (read by useFocusNav), pad edge helpers and a live snapshot

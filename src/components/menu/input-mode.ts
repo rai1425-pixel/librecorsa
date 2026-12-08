@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { t } from "@/i18n/runtime";
 import { padButtonLabel } from "@/lib/input/bindings";
-import { connectedPads } from "@/lib/input/device-input";
+import { connectedPads } from "@/lib/input/menu-gamepad";
 
 /**
  * Which input the player used last (keyboard, mouse / touch or a controller), so the menus show the
