@@ -6,6 +6,7 @@
  *   npx tsx scripts/verify/verify-issue-triage.ts
  */
 import { triageIssue } from "../../.github/scripts/issue_triage.mjs";
+import { findRiskyLinks } from "../../.github/scripts/attachment_guard.mjs";
 
 let failed = 0;
 function check(name: string, ok: boolean, detail = ""): void {
@@ -117,6 +118,156 @@ const rOwner = triageIssue({
   body: "Short post",
 });
 check("Maintainer issues are exempt", rOwner.action === "ok" && rOwner.reason === "maintainer", rOwner.reason);
+
+// --- Comment sanitization regression tests ---
+const inertUrl = "https://example.invalid/inert-marker.exe";
+const rBreakout = triageIssue({
+  title: "[Car request] Inert verification test",
+  labels: ["content-request"],
+  authorAssociation: "NONE",
+  body: [
+    "### Model link", "", "https://example.invalid/model", "",
+    "### Creator / modder", "", "IndependentModder", "",
+    "### License", "", `Custom\`) — [inert-link](${inertUrl}) (\``, "",
+    "### Permission to use it", "", "The license allows it",
+  ].join("\n"),
+});
+const breakoutDetailLine = (rBreakout.comment ?? "").split("\n").find((l) => l.includes("the license field")) ?? "";
+check(
+  "Backtick breakout in License still closes as needs-permission without live link or risky URL",
+  rBreakout.action === "close" &&
+    rBreakout.reason === "needs-permission" &&
+    !rBreakout.comment?.includes(`[inert-link](${inertUrl})`) &&
+    !breakoutDetailLine.includes("](") &&
+    (breakoutDetailLine.match(/`/g) ?? []).length === 2 &&
+    findRiskyLinks(rBreakout.comment ?? "").length === 0,
+  JSON.stringify(breakoutDetailLine),
+);
+
+const rInjection = triageIssue({
+  title: "[Car request] Injection test",
+  labels: ["content-request"],
+  authorAssociation: "NONE",
+  body: [
+    "### Model link", "", "https://example.invalid/model", "",
+    "### Creator / modder", "", "IndependentModder", "",
+    "### License", "", `Proprietary\n\n@maintainer <a href="${inertUrl}">click</a> ${inertUrl} #123`, "",
+    "### Permission to use it", "", "The license allows it",
+  ].join("\n"),
+});
+const injectionDetailLine = (rInjection.comment ?? "").split("\n").find((l) => l.includes("the license field")) ?? "";
+check(
+  "Newlines, bare URLs, HTML tags, and @mentions in License are sanitized",
+  rInjection.action === "close" &&
+    rInjection.reason === "needs-permission" &&
+    !rInjection.comment?.includes("@maintainer") &&
+    !rInjection.comment?.includes("<a ") &&
+    !rInjection.comment?.includes("#123") &&
+    !rInjection.comment?.includes("https://") &&
+    (injectionDetailLine.match(/`/g) ?? []).length === 2 &&
+    findRiskyLinks(rInjection.comment ?? "").length === 0 &&
+    (rInjection.comment ?? "").split("\n").length === (rBreakout.comment ?? "").split("\n").length,
+  JSON.stringify(injectionDetailLine),
+);
+
+const rEmptyLicense = triageIssue({
+  title: "[Car request] Empty license test",
+  labels: ["content-request"],
+  authorAssociation: "NONE",
+  body: [
+    "### Model link", "", "https://example.invalid/model", "",
+    "### Creator / modder", "", "IndependentModder", "",
+    "### License", "", "   \n\t  ", "",
+    "### Permission to use it", "", "The license allows it",
+  ].join("\n"),
+});
+check(
+  "Whitespace-only License falls back to `empty`",
+  rEmptyLicense.action === "close" &&
+    rEmptyLicense.reason === "needs-permission" &&
+    Boolean(rEmptyLicense.comment?.includes("(`empty`)")),
+  JSON.stringify(rEmptyLicense.comment?.split("\n")[2]),
+);
+
+const rReadableLicense = triageIssue({
+  title: "[Car request] Readable license test",
+  labels: ["content-request"],
+  authorAssociation: "NONE",
+  body: [
+    "### Model link", "", "https://example.invalid/model", "",
+    "### Creator / modder", "", "IndependentModder", "",
+    "### License", "", "All rights reserved", "",
+    "### Permission to use it", "", "The license allows it",
+  ].join("\n"),
+});
+check(
+  "Legitimate non-open License remains readable in comment",
+  rReadableLicense.action === "close" &&
+    rReadableLicense.reason === "needs-permission" &&
+    Boolean(rReadableLicense.comment?.includes("(`All rights reserved`)")),
+  JSON.stringify(rReadableLicense.comment?.split("\n")[2]),
+);
+
+const rCustomParenLicense = triageIssue({
+  title: "[Car request] Custom license with parens",
+  labels: ["content-request"],
+  authorAssociation: "NONE",
+  body: [
+    "### Model link", "", "https://example.invalid/model", "",
+    "### Creator / modder", "", "IndependentModder", "",
+    "### License", "", "Custom (non-commercial)", "",
+    "### Permission to use it", "", "The license allows it",
+  ].join("\n"),
+});
+check(
+  "Custom (non-commercial) License stays readable without parentheses",
+  rCustomParenLicense.action === "close" &&
+    rCustomParenLicense.reason === "needs-permission" &&
+    Boolean(rCustomParenLicense.comment?.includes("(`Custom non-commercial`)")),
+  JSON.stringify(rCustomParenLicense.comment?.split("\n")[2]),
+);
+
+const rLongLicense = triageIssue({
+  title: "[Car request] Long license test",
+  labels: ["content-request"],
+  authorAssociation: "NONE",
+  body: [
+    "### Model link", "", "https://example.invalid/model", "",
+    "### Creator / modder", "", "IndependentModder", "",
+    "### License", "", "A".repeat(200), "",
+    "### Permission to use it", "", "The license allows it",
+  ].join("\n"),
+});
+const longLicenseMatch = (rLongLicense.comment ?? "").match(/\(`([^`]+)`\)/);
+check(
+  "Overlong License is capped at 80 characters",
+  rLongLicense.action === "close" &&
+    rLongLicense.reason === "needs-permission" &&
+    Boolean(longLicenseMatch && longLicenseMatch[1].length === 80),
+  String(longLicenseMatch?.[1].length ?? "no match"),
+);
+
+const rMultilineCreator = triageIssue({
+  title: "[Track request] Spa",
+  labels: ["content-request"],
+  authorAssociation: "NONE",
+  body: [
+    "### Model link", "", "https://example.invalid/spa-track", "",
+    "### Creator / modder", "", "(Assetto\n\nCorsa)", "",
+    "### License", "", "CC BY / CC BY-SA", "",
+    "### Permission to use it", "", "The license allows it",
+  ].join("\n"),
+});
+const creatorDetailLine = (rMultilineCreator.comment ?? "").split("\n").find((l) => l.includes("eligible independent modder")) ?? "";
+check(
+  "Blocked creator with newlines/punctuation is sanitized in comment",
+  rMultilineCreator.action === "close" &&
+    rMultilineCreator.reason === "blocked-creator" &&
+    creatorDetailLine.startsWith("`Assetto Corsa` isn't") &&
+    (creatorDetailLine.match(/`/g) ?? []).length === 2 &&
+    findRiskyLinks(rMultilineCreator.comment ?? "").length === 0,
+  JSON.stringify(creatorDetailLine),
+);
 
 console.log(failed ? `\n${failed} issue triage check(s) failed.` : "\nAll issue triage checks passed.");
 if (failed) process.exit(1);

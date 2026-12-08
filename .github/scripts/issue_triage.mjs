@@ -38,6 +38,20 @@ const normalizePhrase = (s) =>
 const BLOCKED_CREATOR_SET = new Set(rules.blockedCreators.map(normalizePhrase));
 const LOW_EFFORT_SET = new Set(rules.lowEffortExact.map(normalizePhrase));
 
+// User-supplied issue fields reach bot comments (which attachment_guard exempts), so strip
+// newlines, URL schemes, and non-plain characters before wrapping in an inline code span.
+const plainField = (value, fallback = "empty") =>
+  String(value ?? "")
+    .replace(/[\r\n\t\x00-\x1f\x7f]+/g, " ")
+    .replace(/:\/\//g, " ")
+    .replace(/[^\w ./+-]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 80)
+    .trim() || fallback;
+
+const codeField = (value, fallback = "empty") => `\`${plainField(value, fallback)}\``;
+
 const matchesDomain = (host, list) => list.some((d) => host === d || host.endsWith(`.${d}`));
 
 /** Parse GitHub issue-form Markdown (`### Heading\n\nValue`) into a lowercase-keyed map */
@@ -219,7 +233,7 @@ export function triageIssue({ title = "", body = "", labels = [], authorAssociat
           marker,
           "Thanks for the request!",
           "",
-          `\`${creator.trim()}\` isn't an eligible independent modder—models ripped from commercial games or with an unknown creator can't be hosted or redistributed in LibreCorsa.`,
+          `${codeField(creator, "unknown")} isn't an eligible independent modder—models ripped from commercial games or with an unknown creator can't be hosted or redistributed in LibreCorsa.`,
           "",
           "Closing this one for now until you get permission from an original creator/modder. Comment here with their original page and written reply if you do!",
           "",
@@ -263,7 +277,7 @@ export function triageIssue({ title = "", body = "", labels = [], authorAssociat
 
     if (saidNotAsked || invalidLicenseClaim || missingWrittenProof || (!saidLicenseAllows && !saidWritten)) {
       const detail = invalidLicenseClaim
-        ? `You selected **"The license allows it"**, but the license field (\`${license || "empty"}\`) doesn't list an open Creative Commons / CC0 license.`
+        ? `You selected **"The license allows it"**, but the license field (${codeField(license)}) doesn't list an open Creative Commons / CC0 license.`
         : missingWrittenProof
           ? `You selected **"The creator gave written permission"**, but there is no link or quote of the creator's reply in **Anything else?**.`
           : `LibreCorsa can only add cars and tracks that either carry an open Creative Commons / CC0 license or have **explicit written permission from the original modder**.`;
